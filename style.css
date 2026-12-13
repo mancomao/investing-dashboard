@@ -31,3 +31,26 @@ article{padding:23px 26px;min-height:520px;scroll-margin-top:10px}.tags{display:
 .evidence p{margin-top:5px;color:#42594f}
 .evidence .caution{color:var(--rust)}
 @media(max-width:760px){#presets{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:9px}#presets span{display:none}#presets button{font-size:12px;padding:6px 3px;text-wrap:balance}#list{max-height:225px}}
+#language{display:flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:9px;background:#f5f7f4}
+#language button{font-size:13px;line-height:1.45;padding:5px 11px;border-radius:6px;white-space:nowrap;color:var(--dim)}
+#language button[aria-pressed=true]{background:var(--green);color:white}
+#language button[aria-pressed=false]:hover{background:var(--tint);color:var(--green)}
+html[lang=en] .head,html[lang=en] .plot>.spread{flex-wrap:wrap}
+html[lang=en] .head>div:first-child{flex:1 1 220px}
+html[lang=en] .plot select{max-width:100%}
+html[lang=en] .filters select{padding-inline:4px;font-size:12px}
+html[lang=en] .numbers small{display:block;line-height:1.35}
+html[lang=en] .tabs{gap:16px}
+html[lang=en] #list .spread+div{font-size:11.5px}
+html[lang=en] .tabs button{line-height:1.3}
+@media(max-width:760px){
+  .bar{height:auto;min-height:58px;flex-wrap:wrap;padding-block:9px}
+  .bar .stamp{order:4;width:100%;text-align:right}
+  #language{margin-left:auto;padding:2px}
+  #language button{padding:4px 7px;font-size:12px}
+  html[lang=en] .brand{font-size:14px}
+  html[lang=en] #presets button{font-size:11px}
+  html[lang=en] .tabs{gap:10px}
+  html[lang=en] .tabs button{font-size:13px}
+  html[lang=en] #chart .spread{flex-wrap:wrap;font-size:11px}
+}

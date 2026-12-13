@@ -12,3 +12,10 @@ article{padding:23px 26px;min-height:520px;scroll-margin-top:10px}.tags{display:
 .grid{overflow:auto;margin:12px 0}table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap;font-size:14px}td,th{padding:10px 8px;border-bottom:1px solid var(--border)}td:first-child,th:first-child{text-align:left}th{color:var(--dim);font-weight:500;background:#f6f8f5}footer{padding:18px 0 32px}.empty{padding:25px;text-align:center;color:var(--dim)}dialog{width:min(620px,94%);padding:26px;max-height:85dvh;overflow:auto}dialog::backdrop{background:#12372d66}dialog form{float:right}dialog h3{margin:18px 0 6px}.field input{padding:0;width:min(225px,44%);accent-color:var(--green)}.field{font-size:14px;flex-wrap:wrap}#test{font-size:18px;color:var(--green)}.bottom{margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--dim)}
 @media(max-width:960px){.numbers{grid-template-columns:1fr 1fr}.numbers div:nth-child(3){padding:0;border:none}article{padding:16px}.workspace{gap:10px;grid-template-columns:285px minmax(0,1fr)}.price strong{font-size:19px}.head{flex-wrap:wrap}}
 @media(max-width:760px){.workspace{display:block}aside{position:static;margin-bottom:12px}#list{max-height:210px}.bar{height:56px;gap:7px}.brand{font-size:15px;gap:6px}.stamp,.outline{font-size:11px}.outline{padding:6px}.intro{margin:15px 0}.intro small{display:none}h1{font-size:22px}.intro p{font-size:12px}.search{padding:10px}.filters{grid-template-columns:1fr 1fr}.filters select{padding:6px}nav{margin-bottom:11px;flex-wrap:nowrap}nav button{padding:6px 10px}#list button{padding:8px 14px}.tabs{gap:19px}.numbers strong{font-size:19px}h2{font-size:20px}.plot{padding:12px}.plot svg{height:120px}.price{text-align:left}.spread{gap:7px}}
+#sorting{font-size:12px;color:var(--dim);margin:9px 0}
+#sorting summary{cursor:pointer;color:var(--green)}
+#sorting p{margin-top:5px;line-height:1.6}
+#list .amount{font-size:13px;white-space:nowrap}
+#list .spread+div{margin-top:2px}
+#list .spread b{color:var(--ink);font-size:13px;font-weight:550}
+#body>.muted+.grid tbody tr:first-child{color:var(--green);font-weight:650;background:var(--tint)}

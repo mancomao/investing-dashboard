@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>长线研究 · 价值投资看板</title>
-<link rel="stylesheet" href="./style.css">
-<script defer src="./data.js"></script>
-<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./style.css?v=2">
+<script defer src="./data.js?v=2"></script>
+<script defer src="./app.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -25,8 +25,9 @@
 <div class="filters">
 <select id="board" aria-label="板块"></select><select id="route" aria-label="研究类型"></select>
 <select id="industry" aria-label="行业"></select>
-<select id="sort" aria-label="排序"><option value="review">复核顺序</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
+<select id="sort" aria-label="排序"><option value="review">复核分组 → 代码</option><option value="base">基准相对市值 ↓</option><option value="weak">偏弱相对市值 ↓</option><option value="cap">可比市值 ↓（分币种）</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
 </div>
+<details id="sorting"><summary id="order"></summary><p id="sortHelp"></p></details>
 <div class="spread"><span id="count" aria-live="polite"></span><button id="reset">重置筛选</button></div>
 </div>
 <div id="list" aria-label="公司列表"></div>

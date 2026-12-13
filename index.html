@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>长线研究 · 价值投资看板</title>
-<link rel="stylesheet" href="./style.css?v=2">
+<link rel="stylesheet" href="./style.css?v=3">
 <script defer src="./data.js?v=2"></script>
-<script defer src="./app.js?v=2"></script>
+<script defer src="./app.js?v=3"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -17,6 +17,12 @@
 </div></header>
 <main class="wrap">
 <div class="intro"><div><h1>价值投资看板</h1><p id="universe"></p></div><small>研究草稿 · 快照数据</small></div>
+<div id="presets" role="group" aria-label="快捷组合">
+  <span>快捷组合</span>
+  <button data-group="质量初筛" data-sort="weak">质量初筛 × 偏弱估值</button>
+  <button data-group="双重承压" data-sort="base">双重承压 × 基准估值</button>
+  <button data-group="质量初筛" data-sort="median_roic">质量初筛 × ROIC</button>
+</div>
 <nav id="groups" aria-label="研究分组"></nav>
 <div class="workspace">
 <aside>
@@ -25,7 +31,7 @@
 <div class="filters">
 <select id="board" aria-label="板块"></select><select id="route" aria-label="研究类型"></select>
 <select id="industry" aria-label="行业"></select>
-<select id="sort" aria-label="排序"><option value="review">复核分组 → 代码</option><option value="base">基准相对市值 ↓</option><option value="weak">偏弱相对市值 ↓</option><option value="cap">可比市值 ↓（分币种）</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
+<select id="sort" aria-label="排序"><option value="value" selected>价值研究优先</option><option value="review">复核分组 → 代码</option><option value="base">基准相对市值 ↓</option><option value="weak">偏弱相对市值 ↓</option><option value="cap">可比市值 ↓（分币种）</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
 </div>
 <details id="sorting"><summary id="order"></summary><p id="sortHelp"></p></details>
 <div class="spread"><span id="count" aria-live="polite"></span><button id="reset">重置筛选</button></div>
@@ -44,9 +50,12 @@
 <p>仅筛 A 股。近五个连续财年有原文且未标更正，估算经营利润率均为正，至少四年自由现金流为正。至少四个可用年度的经营 ROIC 中位数达到 12%，三年累计经营现金流与扣非归母利润之比达到 80%。分子与分母归属范围可能不同。</p>
 <p>TTM 自由现金流须为正，有息债务估计不超过正经营现金流的三倍，当前利润率不低于五年中位数的一半。股本、数据或权益待核，以及应收或存货同比增速高于收入增速 15 个百分点，均优先查风险。历史回报不能证明未来竞争优势。</p>
 <h3>02　低谷的两种线索</h3>
-<p>市值较近三年周度高点回落至少 25%，要求至少 120 个历史观察、跨度至少 1,000 天，排除不可比市值。经营承压指 TTM 利润率低于五年中位数至少 2 个百分点。「双重承压」取通过质量初筛且两者重合的公司。这只说明压力并存，还需验证订单、价格和回款能否恢复。</p>
+<p>「质量与回撤」指通过质量初筛，且市值较近三年周度高点回落至少 25%，要求至少 120 个历史观察、跨度至少 1,000 天，排除不可比市值。经营承压指 TTM 利润率低于五年中位数至少 2 个百分点。「双重承压」取通过质量初筛且两者重合的公司。这只说明压力并存，还需验证订单、价格和回款能否恢复。</p>
 <h3>03　价格与反证</h3>
-<p>「低于基准」比较通过质量初筛公司的可比市值与基准股权估值。仅低于基准可能仍依赖高增长。「价格复核」要求质量初筛通过，且可比市值同时低于偏弱 DCF、零增长估值和基准折现率上调 1 个百分点后的估值。任一输入缺失均不进入该组。复核顺序优先看价格复核、质量与回撤、质量观察及轻资产，再按代码排列。没有预设买入折扣。</p>
+<p>「低于基准」比较通过质量初筛公司的可比市值与基准股权估值。仅低于基准可能仍依赖高增长。「价格复核」要求质量初筛通过，且可比市值同时低于偏弱 DCF、零增长估值和基准折现率上调 1 个百分点后的估值。任一输入缺失均不进入该组。</p>
+<h3>04　为什么排在前面？</h3>
+<p>默认「价值研究优先」保留全部公司。通过质量初筛且三项价格检验全过的排最前，然后是其他通过质量初筛且偏弱估值可比的公司。各层按偏弱估值 ÷ 当日可比市值 − 1 从高到低排列，同值优先看五年 ROIC 中位数，再按代码。负值表示偏弱估值仍低于市值。质量过关但估值缺失或日期不一致的随后列出。其余公司按原复核分组及代码排列。</p>
+<p>快捷组合会同时切换分组与排序，保留搜索和行业条件。双重承压按基准估值相对市值降序，ROIC 组合按五年中位数降序。回撤仅用于识别低谷线索，不增加排名。没有预设买入折扣。</p>
 <p>上市一年内、地产、金融、管线和转盈等走专项研究。行业、公司类型和研发费用率提供分类线索，可多选命中。轻资产观察单列 ROIC 不足四年、五年正经营利润及正自由现金流、三年现金转化至少 80%、TTM 自由现金流率至少 10% 且资本开支率不超过 5% 的公司，同样需排除风险项。</p>
 <h3>数据口径</h3>
 <p>财务取合并报表主要会计数据、利润表、资产负债表及现金流量表。经营 EBIT 估算扣除营业成本、税金及附加、销售、管理及研发费用。自由现金流观察值为经营现金流减现金资本开支，尚未拆分维护与扩张投入。估算经营 ROIC 用税后经营利润除以平均经营投入资本。— 表示缺失、待核实或不适用。不同市场使用独立快照。</p>

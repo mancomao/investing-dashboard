@@ -27,6 +27,7 @@ const methods = {
   "美股专用":["使用美元专用情景，复核股份支付、数据中心投入和稀释后每股现金。","若新增资本投入不能改善长期自由现金流，下调稳定回报假设。"]
 };
 const sortHelp={
+  value:["先看质量，再按偏弱估值差排序","质量过关且通过三项价格检验的优先，其次看其他质量过关的公司。层内按偏弱估值 ÷ 市值 − 1 降序，再看 ROIC。缺少同日估值的随后列出。其余按复核分组和代码排列。"],
   review:["分组优先，同组按代码升序","顺序为"+rank.join(" → ")+"。同组内的先后与折价、回撤大小无关。"],
   base:["基准估值相对市值，从高到低","基准估值 ÷ 可比市值 − 1。正值表示估值高于市值。仅比较同日估值，缺失或不可比的排在最后。"],
   weak:["偏弱估值相对市值，从高到低","偏弱估值 ÷ 可比市值 − 1。仅比较同日估值，缺失或不可比的排在最后。"],
@@ -36,8 +37,34 @@ const sortHelp={
   code:["证券代码升序","按证券代码或美股代码排列。"]
 };
 const relative=(r,i)=>r.cap>0 && r.modelDate===r.date && Number.isFinite(r.values[i])?r.values[i]/r.cap-1:null;
-const comparison=(r,sort)=>relative(r,sort==="weak"?0:1);
+const comparison=(r,sort)=>relative(r,sort==="weak"||sort==="value"?0:1);
 const descending=(a,b)=>(b??-Infinity)-(a??-Infinity);
+function priceChecks(r){
+  if(!r.quality || relative(r,0)==null || !Number.isFinite(r.power) || !Number.isFinite(r.stress))return null;
+  return [r.values[0],r.power,r.stress].filter(v=>v>r.cap).length;
+}
+function tier(r){
+  if(!r.quality)return 3;
+  if(relative(r,0)==null)return 2;
+  return r.below && priceChecks(r)===3?0:1;
+}
+function compareRows(a,b,sort){
+  const code=a.code.localeCompare(b.code);
+  const review=rank.indexOf(a.group)-rank.indexOf(b.group)||code;
+  const roic=descending(a.median_roic,b.median_roic)||code;
+  if(sort==="value"){
+    const first=tier(a),second=tier(b);
+    if(first!==second)return first-second;
+    if(first===3)return review;
+    return descending(relative(a,0),relative(b,0))||roic;
+  }
+  if(sort==="review")return review;
+  if(sort==="base"||sort==="weak")return descending(comparison(a,sort),comparison(b,sort))||roic;
+  if(sort==="cap")return Number(a.usd)-Number(b.usd)||descending(a.cap,b.cap)||code;
+  if(sort==="drawdown")return (a.drawdown??1)-(b.drawdown??1)||code;
+  if(sort==="median_roic")return roic;
+  return code;
+}
 const capText=r=>r.cap!=null?fmt(r.cap)+" "+unit(r):r.screenCap!=null?"参考 "+fmt(r.screenCap)+" "+unit(r):"市值待核";
 let active="全部", selected, tab=0, series="市值", matches=[];
 const unit = r => r.usd?"亿美元":"亿元";
@@ -65,20 +92,23 @@ function render(reset=true){
   const sort=$("sort").value;
   $("order").textContent=sortHelp[sort][0];
   $("sortHelp").textContent=sortHelp[sort][1];
-  matches=filtered.filter(groups[active]).sort((a,b)=>{
-    let order=0;
-    if(sort==="review") order=rank.indexOf(a.group)-rank.indexOf(b.group);
-    if(sort==="base" || sort==="weak") order=descending(comparison(a,sort),comparison(b,sort));
-    if(sort==="cap") order=Number(a.usd)-Number(b.usd) || descending(a.cap,b.cap);
-    if(sort==="drawdown") order=(a.drawdown??1)-(b.drawdown??1);
-    if(sort==="median_roic") order=(b.median_roic??-Infinity)-(a.median_roic??-Infinity);
-    return order || a.code.localeCompare(b.code);
-  });
+  for(const button of $("presets").querySelectorAll("button")){
+    button.setAttribute("aria-pressed",active===button.dataset.group && sort===button.dataset.sort);
+  }
+  matches=filtered.filter(groups[active]).sort((a,b)=>compareRows(a,b,sort));
   if(reset || !matches.includes(selected)) selected=matches[0];
-  const label=({base:"基准相对市值",weak:"偏弱相对市值",median_roic:"五年 ROIC 中位数"})[sort]||"三年市值回撤";
-  const indicator=r=>sort==="base"||sort==="weak"?comparison(r,sort):sort==="median_roic"?r.median_roic:r.drawdown;
-  $("count").textContent=matches.length+" 家 · "+label;
-  $("list").innerHTML=matches.map((r,i)=>'<button data-i="'+i+'" aria-pressed="'+(r===selected)+'"><div class="spread"><strong>'+esc(r.name)+'</strong><span class="amount">'+capText(r)+'</span></div><div class="spread"><span>'+esc(r.code)+' · '+esc(r.board)+'</span><span>'+r.group+'</span></div><div class="spread"><span>'+label+'</span><b>'+pct(indicator(r))+'</b></div></button>').join("") || '<p class="empty">暂无符合条件的公司</p>';
+  const label=({value:"偏弱估值差",base:"基准估值差",weak:"偏弱估值差",median_roic:"五年 ROIC 中位数"})[sort]||"三年市值回撤";
+  $("count").textContent=matches.length+" 家 · "+(sort==="value"?matches.filter(r=>r.quality).length+" 家通过初筛":label);
+  $("list").innerHTML=matches.map((r,i)=>{
+    const metric=sort==="median_roic"?r.median_roic:label==="三年市值回撤"?r.drawdown:comparison(r,sort);
+    const metricLabel=sort==="value" && !r.quality?"未过初筛或不适用":label;
+    const indicator=sort==="value" && !r.quality?"—":pct(metric);
+    return '<button data-i="'+i+'" aria-pressed="'+(r===selected)+'">'+
+      '<div class="spread"><strong><span class="position">'+(i+1)+'</span>'+esc(r.name)+'</strong><span class="amount">'+capText(r)+'</span></div>'+
+      '<div class="spread"><span>'+esc(r.code)+' · '+esc(r.board)+'</span><span>'+r.group+'</span></div>'+
+      '<div class="spread"><span>'+metricLabel+'</span><b class="key'+(metric<0 && indicator!=="—"?" negative":"")+'">'+indicator+'</b></div>'+
+      (label!=="三年市值回撤" && r.drawdown!=null?'<div class="spread"><span>三年市值回撤</span><span>'+pct(r.drawdown)+'</span></div>':'')+'</button>';
+  }).join("") || '<p class="empty">暂无符合条件的公司</p>';
   $("list").scrollTop=0;
   detail();
 }
@@ -88,9 +118,25 @@ $("list").onclick=e=>{
   selected=matches[+b.dataset.i];b.setAttribute("aria-pressed","true");
   detail();if(matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
 };
+for(const button of $("presets").querySelectorAll("button")){
+  button.onclick=()=>{active=button.dataset.group;$("sort").value=button.dataset.sort;render();};
+}
 for(const id of ["board","route","industry","sort"]) $(id).onchange=()=>render();
 $("query").oninput=()=>render();
-$("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";$("sort").value="review";active="全部";tab=0;series="市值";render();};
+$("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";$("sort").value="value";active="全部";tab=0;series="市值";render();};
+function evidence(r){
+  const sort=$("sort").value, weak=relative(r,0), checks=priceChecks(r);
+  const status=checks==null?"三项价格检验待核":"价格检验通过 "+checks+" / 3";
+  const summary=r.quality?"质量初筛通过 · "+status:"质量初筛未通过或不适用 · "+r.group;
+  const gap=weak==null?"缺少同日可比估值。":"偏弱估值 "+fmt(r.values[0])+" "+unit(r)+"，"+(weak===0?"与市值相同":(weak<0?"低于":"高于")+"市值 "+pct(Math.abs(weak)))+"。";
+  const draw=r.drawdown!=null && r.drawdown>-1 && r.cap?
+    '<p>近三年周度最高市值约 '+fmt(r.cap/(1+r.drawdown))+' '+unit(r)+'，当前 '+fmt(r.cap)+' '+unit(r)+'，回撤 '+pct(r.drawdown)+'。图表每月只取最后一个观察，可能错过周度高点。</p>':"";
+  return '<div class="evidence"><details><summary>列表第 '+(matches.indexOf(r)+1)+' 位 · '+summary+'</summary>'+
+    '<p>'+sortHelp[sort][1]+'</p>'+
+    '<p>质量初筛检查近五年盈利、自由现金流、资本回报和近期风险。「质量与回撤」另要求市值从近三年周度高点回落至少 25%。回撤衡量历史跌幅，估值差衡量模型估值与当前市值的距离。</p>'+
+    '<p>三项价格检验分别检查偏弱估值、零增长估值和折现率上调 1 个百分点后的估值能否高于市值。</p>'+
+    '</details>'+(r.quality?'<p class="'+(weak<0?"caution":"")+'">'+gap+(checks!==3?"尚未通过全部价格检验。":"仍需核实竞争优势与安全边际。")+'</p>':"")+draw+'</div>';
+}
 function detail(){
   const r=selected;
   if(!r){
@@ -100,6 +146,7 @@ function detail(){
   const tags=r.routes.concat(r.group, r.quality && r.trough ? ["经营承压"] : [], groups["低于基准"](r)?["低于基准"]:[]).map(v=>'<span class="tag">'+v+'</span>').join("")+r.checks.map(v=>'<span class="tag warn">'+v+'</span>').join("");
   $("detail").innerHTML='<div class="spread head"><div><small>'+esc(r.code)+'　'+esc(r.board)+' · '+esc(r.industry)+'</small><h2>'+esc(r.name)+'</h2><div class="tags">'+tags+'</div></div><div class="price"><small>'+capLabel+' · '+unit(r)+'</small><strong>'+fmt(r.cap??r.screenCap)+'</strong><small>'+r.date+'</small></div></div>'+
     (r.cap==null?'<p class="tag warn">'+esc(r.capNote||"市值待核")+'，不计算估值差和回撤。</p>':'')+
+    evidence(r)+
     '<div class="tabs">'+["企业质量","估值检验","财务与原文"].map((t,i)=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t+'</button>').join("")+'</div><section id="body"></section>'+
     '<p class="bottom">合并报表 · '+esc(r.period || "报告期待核")+'　披露 '+link(r.source)+'　'+(r.asof?'财务截止 '+esc(r.asof):'')+(r.listed?'　上市 '+esc(r.listed):'')+'</p>';
   $("detail").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;detail();});
@@ -130,7 +177,7 @@ function chart(r){
     path+=(i && data[i-1][1]!=null?"L":"M")+x(i)+","+y(v);
     dots+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===data.length-1?4:2.7)+'"><title>'+dt+' · '+show(v)+'</title></circle>';
   });
-  $("chart").innerHTML='<svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="'+k+'走势"><path d="M5 13H595 M5 73H595 M5 133H595" stroke="#dce4df" stroke-dasharray="4 4"/><path d="'+path+'" stroke="#17674f" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none"/><g fill="#17674f">'+dots+'</g></svg><div class="spread"><span>'+data[0][0].slice(0,7)+' · '+show(data[0][1])+'</span><span>高 '+show(hi)+'</span><span>'+data.at(-1)[0].slice(0,7)+' · '+show(data.at(-1)[1])+'</span></div>';
+  $("chart").innerHTML='<svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="'+k+'走势"><path d="M5 13H595 M5 73H595 M5 133H595" stroke="#dce4df" stroke-dasharray="4 4"/><path d="'+path+'" stroke="#17674f" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none"/><g fill="#17674f">'+dots+'</g></svg><div class="spread"><span>'+data[0][0].slice(0,7)+' · '+show(data[0][1])+'</span><span>'+(k==='市值'?'月度高点 ':'高 ')+show(hi)+'</span><span>'+data.at(-1)[0].slice(0,7)+' · '+show(data.at(-1)[1])+'</span></div>';
 }
 function valuation(r){
   const [low,base,high]=r.values;

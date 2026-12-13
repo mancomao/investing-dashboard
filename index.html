@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>长线研究 · 价值投资看板</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./data.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#124b40"/><path d="M6 25L15 11L22 22L29 10" fill="none" stroke="#d0edc9" stroke-width="3"/><path d="M13 25L18 17L23 25H30" fill="none" stroke="white" stroke-width="2"/></svg>长线研究</div>
+  <span class="stamp" id="stamp"></span>
+  <button id="rules" class="outline">筛选方法 ↗</button>
+</div></header>
+<main class="wrap">
+<div class="intro"><div><h1>价值投资看板</h1><p id="universe"></p></div><small>研究草稿 · 快照数据</small></div>
+<nav id="groups" aria-label="研究分组"></nav>
+<div class="workspace">
+<aside>
+<div class="search">
+<label><span class="sr">公司名称或代码</span><input type="search" id="query" placeholder="搜索公司或代码"></label>
+<div class="filters">
+<select id="board" aria-label="板块"></select><select id="route" aria-label="研究类型"></select>
+<select id="industry" aria-label="行业"></select>
+<select id="sort" aria-label="排序"><option value="review">复核顺序</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
+</div>
+<div class="spread"><span id="count" aria-live="polite"></span><button id="reset">重置筛选</button></div>
+</div>
+<div id="list" aria-label="公司列表"></div>
+</aside>
+<article id="detail" aria-live="polite"></article>
+</div>
+<footer>所有估值均为情景推算。市值回落可能源于股本变化。选入研究范围不代表护城河已获验证，也不构成交易建议。</footer>
+</main>
+<dialog id="guide">
+<form method="dialog"><button class="outline">关闭</button></form>
+<h2>先研究企业，再比较价格</h2>
+<p>先尝试解释客户为什么愿意持续付费、竞争对手为什么难以复制、管理层如何处置留存利润。下列条件只是可复核的研究假设。</p>
+<h3>01　经营质量</h3>
+<p>仅筛 A 股。近五个连续财年有原文且未标更正，估算经营利润率均为正，至少四年自由现金流为正。至少四个可用年度的经营 ROIC 中位数达到 12%，三年累计经营现金流与扣非归母利润之比达到 80%。分子与分母归属范围可能不同。</p>
+<p>TTM 自由现金流须为正，有息债务估计不超过正经营现金流的三倍，当前利润率不低于五年中位数的一半。股本、数据或权益待核，以及应收或存货同比增速高于收入增速 15 个百分点，均优先查风险。历史回报不能证明未来竞争优势。</p>
+<h3>02　低谷的两种线索</h3>
+<p>市值较近三年周度高点回落至少 25%，要求至少 120 个历史观察、跨度至少 1,000 天，排除不可比市值。经营承压指 TTM 利润率低于五年中位数至少 2 个百分点。「双重承压」取通过质量初筛且两者重合的公司。这只说明压力并存，还需验证订单、价格和回款能否恢复。</p>
+<h3>03　价格与反证</h3>
+<p>「低于基准」比较通过质量初筛公司的可比市值与基准股权估值。仅低于基准可能仍依赖高增长。「价格复核」要求质量初筛通过，且可比市值同时低于偏弱 DCF、零增长估值和基准折现率上调 1 个百分点后的估值。任一输入缺失均不进入该组。复核顺序优先看价格复核、质量与回撤、质量观察及轻资产，再按代码排列。没有预设买入折扣。</p>
+<p>上市一年内、地产、金融、管线和转盈等走专项研究。行业、公司类型和研发费用率提供分类线索，可多选命中。轻资产观察单列 ROIC 不足四年、五年正经营利润及正自由现金流、三年现金转化至少 80%、TTM 自由现金流率至少 10% 且资本开支率不超过 5% 的公司，同样需排除风险项。</p>
+<h3>数据口径</h3>
+<p>财务取合并报表主要会计数据、利润表、资产负债表及现金流量表。经营 EBIT 估算扣除营业成本、税金及附加、销售、管理及研发费用。自由现金流观察值为经营现金流减现金资本开支，尚未拆分维护与扩张投入。估算经营 ROIC 用税后经营利润除以平均经营投入资本。— 表示缺失、待核实或不适用。不同市场使用独立快照。</p>
+<p>学习资料　<a href="https://www.berkshirehathaway.com/letters/2023ltr.pdf#page=1" target="_blank" rel="noopener">芒格与企业质量</a>　<a href="https://www.berkshirehathaway.com/letters/2007ltr.pdf#page=5" target="_blank" rel="noopener">长期竞争优势</a>　<a href="https://www.berkshirehathaway.com/letters/1986.html" target="_blank" rel="noopener">所有者收益</a></p>
+</dialog>
+</body></html>

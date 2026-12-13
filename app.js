@@ -1,0 +1,135 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const rows = snapshot.rows;
+const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
+const fmt = (n, digits=2) => Number.isFinite(n) ? n.toLocaleString("zh-CN", {minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
+const pct = n => Number.isFinite(n) ? fmt(n*100,1)+"%" : "—";
+const points = n => Number.isFinite(n) ? fmt(n*100,1)+" 个百分点" : "—";
+const link = f => f && f[1].startsWith("https://") ? '<a target="_blank" rel="noopener" href="'+esc(f[1])+'">'+esc(f[0])+' ↗</a>' : "待核实";
+const metrics = data => '<div class="numbers">'+data.map(([key,v])=>'<div><small>'+key+'</small><strong>'+v+'</strong></div>').join("")+'</div>';
+const table = (head,body) => '<div class="grid"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+body.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+const rank = ["价格复核","质量与回撤","质量观察","轻资产观察","先查风险","专项研究","继续观察"];
+const groups = {
+  "全部":()=>true, "质量与回撤":r=>r.quality && r.pullback, "经营承压":r=>r.quality && r.trough,
+  "双重承压":r=>r.quality && r.pullback && r.trough, "质量初筛":r=>r.quality,
+  "低于基准":r=>r.quality && r.cap>0 && r.values[1]>r.cap, "价格复核":r=>r.below, "轻资产观察":r=>r.group==="轻资产观察",
+  "先查风险":r=>r.group==="先查风险", "专项研究":r=>r.group==="专项研究"
+};
+const methods = {
+  "常规经营":["主营利润与现金流互证。用零增长情景检查价格中包含多少扩张预期。","若连续两期回款慢于收入，或维持性投入持续增加，重新评估现金创造能力。"],
+  "新上市":["从招股书追溯经营历史，用上市后股本、受限资金和净募资重建股权价值。","若募资已被项目承诺锁定，或后续发行摊薄每股价值，重算现金与股数。"],
+  "周期经营":["对照跨周期利润率与当前利润率，用产能利用率、售价和库存验证供需。五年中位数可能只覆盖半轮周期。","若同行恢复而本企业继续丢失份额，或新增产能回报低于资金成本，放弃简单均值回归。"],
+  "科技成长":["核实复购、研发费用化和客户集中度，用反向 DCF 检查市场所要求的利润率。","若增长依赖持续补贴、频繁增发或研发资本化，核查每股现金流与客户留存。"],
+  "转盈与融资":["先评估不融资时的现金跑道，再测试转盈时间、融资缺口与失败情景。","若资金先于盈利拐点耗尽，需按新融资条款重算稀释。"],
+  "地产项目":["按项目核实可回收资产，扣税费、交付成本、优先债务与担保。","受限资金不能调拨或项目延期时，重新评估偿付能力。"],
+  "金融分部":["核实普通股资本、信用损失和分红约束，采用剩余收益法或分部估值。","若拨备不足或需要补充资本，重新估算普通股净资产和可持续 ROE。"],
+  "研发管线":["按管线和授权权益分拆风险调整净现值，已承诺的研发支出单独计算。","若节点延期、授权条件变化或融资早于里程碑，重估概率和稀释。"],
+  "美股专用":["使用美元专用情景，复核股份支付、数据中心投入和稀释后每股现金。","若新增资本投入不能改善长期自由现金流，下调稳定回报假设。"]
+};
+let active="全部", selected, tab=0, series="市值", matches=[];
+const unit = r => r.usd?"亿美元":"亿元";
+$("stamp").textContent="A 股 · "+snapshot.date;
+$("universe").textContent=fmt(rows.filter(r=>!r.usd).length,0)+" 家 A 股 · 筛选市值超 "+fmt(snapshot.threshold,0)+" 亿元　/　"+rows.filter(r=>r.usd).length+" 家美股 · "+(rows.find(r=>r.usd)?.date || "—");
+$("rules").onclick=()=>$("guide").showModal();
+function options(id,title,items) {
+  $(id).replaceChildren(new Option(title,""), ...[...new Set(items)].sort((a,b)=>a.localeCompare(b,"zh")).map(s=>new Option(s,s)));
+}
+options("board","全部板块",rows.map(r=>r.board));
+options("route","全部研究类型",rows.flatMap(r=>r.routes));
+options("industry","全部行业",rows.map(r=>r.industry));
+function render(reset=true){
+  const q=$("query").value.trim().toLowerCase().replaceAll(" ","");
+  const filtered=rows.filter(r=>(r.code+r.name).toLowerCase().replaceAll(" ","").includes(q) &&
+    (!$("board").value || r.board===$("board").value) && (!$("route").value || r.routes.includes($("route").value)) &&
+    (!$("industry").value || r.industry===$("industry").value));
+  $("groups").replaceChildren(...Object.entries(groups).map(([k,check])=>{
+    const btn=document.createElement("button");
+    btn.innerHTML=k+"<b>"+filtered.filter(check).length+"</b>";
+    btn.setAttribute("aria-pressed",active===k);
+    btn.onclick=()=>{active=k;render();};
+    return btn;
+  }));
+  const sort=$("sort").value;
+  matches=filtered.filter(groups[active]).sort((a,b)=>{
+    let order=0;
+    if(sort==="review") order=rank.indexOf(a.group)-rank.indexOf(b.group);
+    if(sort==="drawdown") order=(a.drawdown??1)-(b.drawdown??1);
+    if(sort==="median_roic") order=(b.median_roic??-Infinity)-(a.median_roic??-Infinity);
+    return order || a.code.localeCompare(b.code);
+  });
+  if(reset || !matches.includes(selected)) selected=matches[0];
+  $("count").textContent=matches.length+" 家 · 右侧为三年市值回撤";
+  $("list").innerHTML=matches.map((r,i)=>'<button data-i="'+i+'" aria-pressed="'+(r===selected)+'"><div class="spread"><strong>'+esc(r.name)+'</strong><span>'+pct(r.drawdown)+'</span></div><div class="spread"><span>'+esc(r.code)+' · '+esc(r.board)+'</span><span>'+r.group+'</span></div></button>').join("") || '<p class="empty">暂无符合条件的公司</p>';
+  $("list").scrollTop=0;
+  detail();
+}
+$("list").onclick=e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+  selected=matches[+b.dataset.i];b.setAttribute("aria-pressed","true");
+  detail();if(matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
+};
+for(const id of ["board","route","industry","sort"]) $(id).onchange=()=>render();
+$("query").oninput=()=>render();
+$("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";$("sort").value="review";active="全部";tab=0;series="市值";render();};
+function detail(){
+  const r=selected;
+  if(!r){
+    $("detail").innerHTML='<div class="empty"><h3>本组暂无结果</h3><p>'+(active==="价格复核"?"尚无企业同时通过质量和三项价格对照。可以先看「质量与回撤」，逐家核查分歧。":"试试其他分组或重置筛选。")+'</p></div>';return;
+  }
+  const tags=r.routes.concat(r.group, r.quality && r.trough ? ["经营承压"] : [], groups["低于基准"](r)?["低于基准"]:[]).map(v=>'<span class="tag">'+v+'</span>').join("")+r.checks.map(v=>'<span class="tag warn">'+v+'</span>').join("");
+  $("detail").innerHTML='<div class="spread head"><div><small>'+esc(r.code)+'　'+esc(r.board)+' · '+esc(r.industry)+'</small><h2>'+esc(r.name)+'</h2><div class="tags">'+tags+'</div></div><div class="price"><small>可比市值 · '+unit(r)+'</small><strong>'+fmt(r.cap)+'</strong><small>'+r.date+'</small></div></div>'+
+    '<div class="tabs">'+["企业质量","估值检验","财务与原文"].map((t,i)=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t+'</button>').join("")+'</div><section id="body"></section>'+
+    '<p class="bottom">合并报表 · '+esc(r.period || "报告期待核")+'　披露 '+link(r.source)+'　'+(r.asof?'财务截止 '+esc(r.asof):'')+(r.listed?'　上市 '+esc(r.listed):'')+'</p>';
+  $("detail").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;detail();});
+  if(tab===1){valuation(r);return;}
+  if(tab===2){financials(r);return;}
+  const note=r.quality?(r.pullback?(r.trough?"市值回落与利润率承压同时出现。先核实客户、份额与单价能否恢复。":"市值已明显回落，利润率尚未触及承压线。核查市场担心的是未来竞争还是短期消息。"):r.trough?"利润率已承压，市值未触及回撤线或缺少可比记录。重点核实成本、单价和市场份额。":"历史经营质量通过初筛。先检查再投资机会和管理层资本配置。"):r.group==="轻资产观察"?"现金持续为正且资本支出较轻。投入资本口径待核，需查预收、续费和研发投入。":r.group==="先查风险"?"历史质量有线索，但当前风险项未过关。先核实上方标记的风险。":"先厘清盈利模式及约束条件。缺失数据不会按零处理。";
+  $("body").innerHTML=metrics(r.usd?[["TTM 收入",fmt(r.sales)],["经营利润率",pct(r.margin)],["TTM 自由现金流",fmt(r.fcf)],["TTM 资本开支",fmt(r.capex)]]:
+    [["五年 ROIC 中位数",pct(r.median_roic)],["正自由现金流年数",r.positive==null?"—":r.positive+" / 5"],["三年现金转化",pct(r.conversion)],["利润率较五年中位",points(r.margin_gap)]])+
+    '<div class="plot"><div class="spread"><h3 id="chartTitle"></h3><select id="series" aria-label="图表指标"></select></div><div id="chart"></div></div>'+
+    '<div class="guide"><h3>低谷还是长期变化？</h3><p>'+note+'</p></div>'+
+    r.routes.map(k=>'<div class="copy"><b>'+k+'　</b>'+methods[k][0]+'<br><b>反证　</b>'+methods[k][1]+'</div>').join("");
+  const items=["营业收入","经营利润率","自由现金流","经营 ROIC"];if(r.monthly.length>1)items.unshift("市值");
+  $("series").replaceChildren(...items.map(k=>new Option(k,k)));
+  $("series").value=items.includes(series)?series:items[0];
+  $("series").onchange=()=>{series=$("series").value;chart(r);};chart(r);
+}
+function chart(r){
+  const k=$("series").value, idx=["","营业收入","经营利润率","自由现金流","经营 ROIC"].indexOf(k);
+  const data=k==="市值"?r.monthly:r.history.slice().reverse().map(a=>[a[0],a[idx]]);
+  const show=[2,4].includes(idx)?pct:fmt;
+  const vals=data.map(a=>a[1]).filter(Number.isFinite);
+  $("chartTitle").textContent=(k==="市值"?"每月最后观测 · ":"近五财年 · ")+k+" / "+(show===pct?"%":unit(r));
+  if(vals.length<2){$("chart").innerHTML='<p class="empty">可用观察不足</p>';return;}
+  const lo=Math.min(...vals),hi=Math.max(...vals);
+  const x=i=>i*590/(data.length-1)+5,y=v=>hi===lo?72:133-120*(v-lo)/(hi-lo);
+  let path="",dots="";
+  data.forEach(([dt,v],i)=>{if(v==null)return;
+    path+=(i && data[i-1][1]!=null?"L":"M")+x(i)+","+y(v);
+    dots+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(i===data.length-1?4:2.7)+'"><title>'+dt+' · '+show(v)+'</title></circle>';
+  });
+  $("chart").innerHTML='<svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="'+k+'走势"><path d="M5 13H595 M5 73H595 M5 133H595" stroke="#dce4df" stroke-dasharray="4 4"/><path d="'+path+'" stroke="#17674f" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none"/><g fill="#17674f">'+dots+'</g></svg><div class="spread"><span>'+data[0][0].slice(0,7)+' · '+show(data[0][1])+'</span><span>高 '+show(hi)+'</span><span>'+data.at(-1)[0].slice(0,7)+' · '+show(data.at(-1)[1])+'</span></div>';
+}
+function valuation(r){
+  const [low,base,high]=r.values;
+  if(base==null){$("body").innerHTML='<div class="guide"><h3>暂不估值</h3>'+esc(r.pending)+'</div>'+r.routes.map(k=>'<p class="copy">'+methods[k][0]+'</p>').join("");return;}
+  const delta=v=>r.cap && v!=null?pct(v/r.cap-1):"—";
+  const tests=[["偏弱",low],["基准",base],["偏强",high],["零增长对照",r.power],["折现率上调 1 个百分点",r.stress],["稳定 ROIC 回落或升至 WACC",r.competition]];
+  $("body").innerHTML='<p class="muted">'+esc(({dcf:"DCF",residual_income:"剩余收益",rnpv:"风险调整净现值"})[r.method]||r.method)+' 情景草稿 · '+r.modelDate+' · 归母股权价值 · '+unit(r)+'</p>'+
+    table(["估值情景","估算价值","相对市值"],tests.map(([k,v])=>[k,fmt(v),delta(v)]))+
+    metrics([["基准 WACC",pct(r.wacc)],["终值占比",pct(r.terminal)],["隐含 EBIT 利润率",pct(r.modelDate===r.date?r.implied:null)],["融资缺口",fmt(r.gap)]])+
+    '<p class="copy">'+(r.modelDate!==r.date?"模型日和市值日不同，需先更新假设。":"")+'相对市值为估值除以可比市值减一。隐含利润率固定显式现金流和稳定首年收入。'+(r.funding?"估计为融资前价值，需另核实稀释。":"")+(low===0?"偏弱情景没有正下沿。":"")+'</p>'+
+    (r.power!=null?'<div class="guide"><h3>如果收入停止增长</h3><p>用当前滚动收入和五年经营利润率中位数 '+pct(r.normal_margin)+'，假定维护开支等于折旧摊销、营运资金不变，按基准 WACC 折现并沿用权益调整。该对照不代表清算价值。</p><div class="field"><label for="discount">市值压力测试</label><input type="range" id="discount" min="-50" max="50" value="0" step="5"><output id="test"></output></div><p id="whatif"></p></div>':'');
+  if($("discount")){
+    const update=()=>{const move=Number($("discount").value);$("test").textContent=move+"%";$("whatif").textContent=r.cap?"假设市值 "+fmt(r.cap*(1+move/100))+" "+unit(r)+"，零增长价值相对该市值为 "+pct(r.power/(r.cap*(1+move/100))-1)+"。":"市值不可比，暂不计算差额。";};
+    $("discount").disabled=!r.cap;$("discount").oninput=update;update();
+  }
+}
+function financials(r){
+  $("body").innerHTML='<h3>滚动十二个月 · '+unit(r)+'</h3>'+metrics([["营业收入",fmt(r.sales)],["收入同比",pct(r.growth)],["经营利润率",pct(r.margin)],["自由现金流",fmt(r.fcf)]])+
+    metrics([["经营现金流",fmt(r.cfo)],["现金资本开支",fmt(r.capex)],["期末有息债务估计",fmt(r.debt)],["债务 / 经营现金流",r.debt_cfo==null?"—":fmt(r.debt_cfo)+"×"]])+
+    table(["财年","收入","经营利润率","自由现金流","ROIC","披露日"],r.history.map(a=>[a[0].slice(0,4),fmt(a[1]),pct(a[2]),fmt(a[3]),pct(a[4]),link(a[5])]))+
+    '<p class="copy">原文定位到合并利润表、现金流量表、资产负债表与补充资料。自由现金流为观察值，经营 ROIC 为估算值。缺失、待核实或不适用的数值以 — 标记。</p>';
+}
+render();

@@ -1,5 +1,10 @@
 "use strict";
 const english = Object.freeze({
+  "研究视角":"Research views", "综合价值":"Value", "优质企业":"Quality", "低预期与真实现金流":"Cash & expectations", "DCF 估值":"DCF",
+  "真实现金流":"Cash quality", "股东回报":"Shareholder returns", "双期现金收益率 ↓":"Lower cash yield ↓", "税前股息率 ↓":"Dividend yield ↓",
+  "双期现金收益率":"Lower cash yield", "税前股息率":"Gross dividend yield", "全部 A 股":"All A-shares", "TTM 达标":"TTM pass",
+  "双期达标":"Both pass", "净现金为正":"Positive net cash", "高现金流低预期":"Cash & low expectations", "高分红正现金流":"Dividends & cash",
+  "零增长仍低估":"Zero-growth upside", "现金流陷阱待查":"Cash risks", "同日 DCF":"Same-day DCF", "三项价格复核":"All price tests",
   "长线研究": "Long View",
   "长线研究 · 价值投资看板": "Long View · Value Investing",
   "语言": "Language",

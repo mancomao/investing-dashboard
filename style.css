@@ -54,3 +54,55 @@ html[lang=en] .tabs button{line-height:1.3}
   html[lang=en] .tabs button{font-size:13px}
   html[lang=en] #chart .spread{flex-wrap:wrap;font-size:11px}
 }
+#lenses{display:flex;gap:6px;margin:0 0 16px;border-bottom:1px solid #cbdad0}
+#lenses button{padding:10px 17px 12px;color:var(--dim);font-size:15px;border-bottom:3px solid transparent}
+#lenses [aria-pressed=true]{color:var(--green);font-weight:650;border-color:var(--green)}
+#lenses button:hover{background:var(--tint)}
+#presets[hidden],#cashFilters[hidden]{display:none}
+#cashFilters{display:flex;gap:10px 25px;flex-wrap:wrap;margin:0 0 14px;color:var(--dim);font-size:13px}
+#cashFilters>div{display:flex;align-items:center;gap:3px}
+#cashFilters span{padding-right:7px}
+#cashFilters button{padding:5px 10px;background:white;border:1px solid var(--border);border-radius:6px}
+#cashFilters button[aria-pressed=true]{background:var(--tint);border-color:#6c9988;color:var(--green);font-weight:600}
+#cashFilters p{width:100%}
+#cashFilters #seeChecks{background:none;padding:0 5px;border:0;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.tabs{flex-wrap:wrap;gap:0 21px}
+#body>h3:not(:first-child){margin-top:22px}
+#cashGuide{border-top:1px solid var(--border);margin-top:22px;padding-top:7px}
+#cashGuide table{font-size:12px}
+#lab{margin:22px 0 8px;background:#f1f7f2;border:1px solid var(--border);padding:18px;border-radius:11px;font-size:13px}
+#lab p{color:#405b51;line-height:1.75}
+#lab .numbers{background:white}
+#lab .grid{background:white}
+#lab summary{cursor:pointer;color:var(--green);margin:13px 0}
+.assumptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:14px 0}
+.assumptions label{display:flex;flex-direction:column;justify-content:space-between;gap:4px;color:var(--dim)}
+.assumptions input{color:var(--ink);min-width:0;width:100%;font-size:15px}
+.caution{color:var(--rust)}
+@media(max-width:760px){
+ #lenses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border:0;margin-bottom:13px}
+ #lenses button{padding:7px 4px;font-size:13px;background:white;border:1px solid var(--border);border-radius:6px}
+ #lenses [aria-pressed=true]{border:1px solid var(--green);background:var(--tint)}
+ #cashFilters{gap:6px 10px;font-size:12px;margin-bottom:10px}
+ #cashFilters span{min-width:82px}#cashFilters button{padding:5px 8px}
+ #cashFilters>div{flex-wrap:wrap}#cashFilters #seeChecks{padding:0}
+ #groups{flex-wrap:wrap;gap:4px}
+ #groups button{padding:6px 8px;font-size:12px}
+ #groups b{margin-left:5px}
+ .tabs,html[lang=en] .tabs{gap:3px 12px}
+ .tabs button,html[lang=en] .tabs button{flex:0 1 auto;font-size:13px;padding:7px 0}
+ .assumptions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #lab{padding:12px}
+ #lab .numbers strong{font-size:16px}
+}
+#cashFilters #compareCash{font-weight:600;color:var(--green);margin-left:5px;padding:3px 9px}
+#cashFilters #compareCash:disabled{opacity:.5;cursor:default}
+#comparison{width:min(1180px,96vw);padding:22px}
+#comparison .grid{max-height:62vh}
+#comparison table{font-size:13px}
+#comparison th{position:sticky;top:0;background:#ecf3ed}
+#comparison td:first-child{position:sticky;left:0;background:#fff}
+#comparison th:first-child{left:0;z-index:1}
+#comparison td:first-child button{color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#comparison tbody tr:hover td{background:var(--tint)}
+@media(max-width:760px){#comparison{padding:13px}#comparison h2{font-size:16px}#comparison td:first-child button{white-space:normal;width:92px}}

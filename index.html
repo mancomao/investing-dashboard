@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>长线研究 · 价值投资看板</title>
-<link rel="stylesheet" href="./style.css?v=4">
-<script defer src="./data.js?v=2"></script>
-<script defer src="./en.js?v=4"></script>
-<script defer src="./app.js?v=4"></script>
+<link rel="stylesheet" href="./style.css?v=88a8133aab7d">
+<script defer src="./data.js?v=3ceef67917a6"></script>
+<script defer src="./en.js?v=c6b950c2680f"></script>
+<script defer src="./app.js?v=039e8eb05840"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -22,6 +22,8 @@
 </div></header>
 <main class="wrap">
 <div class="intro"><div><h1>价值投资看板</h1><p id="universe"></p></div><small>研究草稿 · 快照数据</small></div>
+<div id="lenses" role="group" aria-label="研究视角"></div>
+<div id="cashFilters" hidden></div>
 <div id="presets" role="group" aria-label="快捷组合">
   <span>快捷组合</span>
   <button data-group="质量初筛" data-sort="weak">质量初筛 × 偏弱估值</button>
@@ -36,7 +38,7 @@
 <div class="filters">
 <select id="board" aria-label="板块"></select><select id="route" aria-label="研究类型"></select>
 <select id="industry" aria-label="行业"></select>
-<select id="sort" aria-label="排序"><option value="value" selected>价值研究优先</option><option value="review">复核分组 → 代码</option><option value="base">基准相对市值 ↓</option><option value="weak">偏弱相对市值 ↓</option><option value="cap">可比市值 ↓（分币种）</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="code">按证券代码</option></select>
+<select id="sort" aria-label="排序"><option value="value" selected>价值研究优先</option><option value="review">复核分组 → 代码</option><option value="base">基准相对市值 ↓</option><option value="weak">偏弱相对市值 ↓</option><option value="cap">可比市值 ↓（分币种）</option><option value="drawdown">回撤由大到小</option><option value="median_roic">ROIC 由高到低</option><option value="cash">双期现金收益率 ↓</option><option value="dividend">税前股息率 ↓</option><option value="code">按证券代码</option></select>
 </div>
 <details id="sorting"><summary id="order"></summary><p id="sortHelp"></p></details>
 <div class="spread"><span id="count" aria-live="polite"></span><button id="reset">重置筛选</button></div>
@@ -65,5 +67,7 @@
 <h3>数据口径</h3>
 <p>财务取合并报表主要会计数据、利润表、资产负债表及现金流量表。经营 EBIT 估算扣除营业成本、税金及附加、销售、管理及研发费用。自由现金流观察值为经营现金流减现金资本开支，尚未拆分维护与扩张投入。估算经营 ROIC 用税后经营利润除以平均经营投入资本。— 表示缺失、待核实或不适用。不同市场使用独立快照。</p>
 <p><span>学习资料</span>　<a href="https://www.berkshirehathaway.com/letters/2023ltr.pdf#page=1" target="_blank" rel="noopener">芒格与企业质量</a>　<a href="https://www.berkshirehathaway.com/letters/2007ltr.pdf#page=5" target="_blank" rel="noopener">长期竞争优势</a>　<a href="https://www.berkshirehathaway.com/letters/1986.html" target="_blank" rel="noopener">所有者收益</a></p>
+<div id="cashGuide"></div>
 </dialog>
+<dialog id="comparison"><form method="dialog"><button id="closeCompare" class="outline">关闭</button></form><section id="sideBySide"></section></dialog>
 </body></html>

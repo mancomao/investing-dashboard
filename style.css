@@ -109,3 +109,52 @@ html[lang=en] .tabs button{line-height:1.3}
 
 .research-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0}.research-metrics>div{background:#f1f5f2;padding:12px;border-radius:8px}.research-metrics small,.research-metrics strong{display:block}.research-metrics strong{font-size:1.2rem;margin-top:6px}.tabs{flex-wrap:wrap}#portfolioResearch{max-width:850px;width:90vw}#returnLab{margin-top:24px}#returnLab table{font-variant-numeric:tabular-nums}#body dd{white-space:pre-wrap;overflow-wrap:anywhere}#body>table,#returnLab table{display:block;overflow-x:auto}#portfolioHoldings input{min-width:90px}
 @media(max-width:760px){.bar{height:auto;min-height:56px;flex-wrap:wrap;padding-block:8px}.brand{margin-right:auto}.stamp{display:none}}
+
+/* Three price checks use a shared, zero-based scale and a fixed closing snapshot. */
+#pricePanel{border:1px solid var(--border);border-radius:10px;margin:13px 0;scroll-margin-top:12px}
+#pricePanel summary{cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;color:var(--green)}
+#pricePanel summary::-webkit-details-marker{display:none}
+#pricePanel summary::after{content:"";width:7px;height:7px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:0 2px 3px auto}
+#pricePanel[open] summary::after{transform:rotate(225deg);margin-top:5px}
+#priceScore{font-size:13px;background:var(--tint);border-radius:5px;padding:3px 9px;font-weight:600}
+.trialBody{padding:0 16px 12px}
+.trialBar,.trialLegend{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;font-size:13px;color:var(--dim)}
+#trialQuote{color:var(--ink);font-size:19px;font-weight:650;margin-left:4px}
+#trialInput{width:6.2em;max-width:100%;padding:4px 5px;margin:0 3px;font-size:16px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#trialError{color:var(--rust);font-size:12px;margin-bottom:6px}
+#trialReset{margin-left:auto;font-size:12px;color:var(--green);text-underline-offset:3px;text-decoration:underline}
+#trialReset:disabled{cursor:default;text-decoration:none;color:var(--dim)}
+#trialSlider{display:block;accent-color:var(--green);cursor:pointer;padding:0;width:100%;height:25px;margin:1px 0 5px;border:0}
+.trialLegend,.trialNote{font-size:12px;color:var(--dim)}
+.trialLegend{align-items:center;margin:0 0 6px}
+.trialLegend span:first-child::before,.trialLegend span:nth-child(2)::before{display:inline-block;content:"";width:18px;height:6px;background:#438672;border-radius:2px;margin-right:5px;vertical-align:middle}
+.trialLegend span:nth-child(2)::before{width:2px;height:13px;background:var(--ink)}
+.trialLegend span:last-child{margin-left:auto}
+.trialRow{display:grid;grid-template-columns:minmax(170px,25%) minmax(0,1fr) minmax(104px,auto);align-items:center;gap:15px;padding:8px 0;border-top:1px solid #e9eeea;font-size:13px}
+.trialName{font-weight:600;line-height:1.45}
+.trialName small,.trialVerdict small{display:block;font-size:12px;font-weight:450}
+.trialPlot{min-width:0}
+.trialPlot b{display:block;font-size:12px;line-height:1.2;margin-bottom:6px;font-weight:600}
+.trialTrack{position:relative;height:8px;border-radius:4px;background:#edf1ee}
+.trialTrack i{display:block;height:100%;border-radius:inherit;background:#438672}
+.trialTrack span{position:absolute;top:-5px;left:var(--trialPosition);height:18px;width:2px;transform:translateX(-50%);background:var(--ink)}
+.trialVerdict{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px 9px;color:var(--rust)}
+.trialRow[data-pass=true] .trialVerdict{color:var(--green)}
+.trialVerdict small{font-size:13px;color:inherit;min-width:56px;text-align:right;font-weight:600}
+.trialNote{padding-top:7px;border-top:1px solid #e9eeea}
+@media(max-width:1050px){
+ .trialRow{grid-template-columns:minmax(115px,31%) minmax(0,1fr) 72px;gap:10px}
+ .trialVerdict{display:block;text-align:right}
+}
+@media(max-width:620px){
+ #pricePanel summary{gap:6px;padding:10px;font-size:14px}
+ #priceScore{padding:2px 6px;font-size:12px}
+ .trialBody{padding:0 10px 10px}
+ .trialBar{gap:3px 9px}
+ #trialReset{margin:0;min-height:28px}
+ #trialSlider{height:36px}
+ .trialLegend{gap:2px 9px;font-size:11px}
+ .trialRow{grid-template-columns:minmax(95px,36%) minmax(0,1fr) 60px;gap:7px;font-size:12px}
+ .trialName small,.trialVerdict small{font-size:11.5px;min-width:0}
+ .trialPlot b{font-size:11.5px}
+}

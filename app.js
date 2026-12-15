@@ -293,9 +293,31 @@ let sortHelp=sortZh;
 const relative=(r,i)=>r.cap>0 && r.modelDate===r.date && Number.isFinite(r.values[i])?r.values[i]/r.cap-1:null;
 const comparison=(r,sort)=>relative(r,sort==="weak"||sort==="value"?0:1);
 const descending=(a,b)=>(b??-Infinity)-(a??-Infinity);
+function priceValues(r){
+  if(!r.quality || relative(r,0)==null || !Number.isFinite(r.cap) ||
+     !Number.isFinite(r.power) || !Number.isFinite(r.stress))return null;
+  return [r.values[0],r.power,r.stress];
+}
 function priceChecks(r){
-  if(!r.quality || relative(r,0)==null || !Number.isFinite(r.power) || !Number.isFinite(r.stress))return null;
-  return [r.values[0],r.power,r.stress].filter(v=>v>r.cap).length;
+  const values=priceValues(r);
+  return values ? values.filter(v=>v>r.cap).length : null;
+}
+// Keep the original quote, group membership and ranking independent of the simulation.
+function priceScale(r){
+  const values=priceValues(r);
+  if(!values)return null;
+  const close=r.closeCNY??r.owners?.close;
+  const perShare=!r.usd && Number.isFinite(close) && close>0;
+  const start=perShare?close:r.cap;
+  const levels=values.map(v=>v/r.cap*start);
+  const max=Math.ceil(Math.max(1.5*start,1.08*Math.max(...levels))*100)/100;
+  return {values,perShare,start,levels,max};
+}
+function simulatePrice(r,scale,quote){
+  if(!scale||!Number.isFinite(quote)||quote<=0)return null;
+  const cap=quote===scale.start?r.cap:r.cap*(quote/scale.start);
+  const tests=scale.values.map(value=>({pass:value>cap,gap:value/cap-1}));
+  return {cap,tests,passed:tests.filter(test=>test.pass).length};
 }
 function tier(r){
   if(!r.quality)return 3;
@@ -409,11 +431,77 @@ for(const button of $("presets").querySelectorAll("button")){
 }
 for(const id of ["board","route","industry","sort"]) $(id).onchange=()=>render();
 $("query").oninput=()=>render();
-$("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";resetCash();setView("value");series="市值";render();};
+$("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";resetCash();priceTrial=null;setView("value");series="市值";render();};
+let priceTrial=null;
+function renderPricePanel(r){
+  const panel=$("pricePanel"), scale=priceScale(r);
+  if(priceTrial?.row!==r)priceTrial=null;
+  if(!scale){panel.hidden=true;return;}
+  if(!priceTrial)priceTrial={row:r,quote:scale.start,open:null};
+  const {start,levels,perShare,max}=scale;
+  const axis=v=>perShare?lang(fmt(v)+" 元","¥"+fmt(v)):amount(v,r);
+  const titles=[lang("偏弱 DCF","Bear DCF"),lang("收入零增长","Flat sales"),
+    Number.isFinite(r.wacc)?lang("折现率 ","WACC ")+pct(r.wacc)+" → "+pct(r.wacc+.01):lang("折现率上调 1 个百分点","WACC +1 pp")];
+  const label=perShare?lang("假设股价","Share price"):lang("假设市值","Market cap");
+  const current=perShare?lang("收盘价","Close"):lang("收盘市值","Closing cap");
+  panel.open=priceTrial.open??(tab===0||tab===1);
+  panel.innerHTML='<summary><b>'+lang("三项价格检验","Three price tests")+'</b><span id="priceScore" aria-live="polite"></span></summary>'+
+    '<div class="trialBody"><div class="trialBar">'+
+    (perShare?'<label for="trialInput">'+label+' <input id="trialInput" type="number" min="0.01" max="'+max+'" step="0.01" inputmode="decimal"> '+lang("元","CNY")+'</label>':
+      '<label for="trialSlider">'+label+' <output id="trialQuote"></output></label>')+
+    '<span id="trialCap"></span><button type="button" id="trialReset">'+lang("恢复","Restore ")+current+' '+axis(start)+'</button></div>'+
+    '<input type="range" aria-label="'+label+'" id="trialSlider" min="'+(perShare ? 0.01 : 0.0001)+'" max="'+max+'" step="'+(perShare ? 0.01 : 0.0001)+'">'+
+    '<div id="trialError" role="alert" hidden></div>'+
+    '<div class="trialLegend"><span>'+lang("模型估值","Model value")+'</span><span>'+label+'</span><span>'+lang("估值相对市值","Gap to cap")+'</span></div>'+
+    titles.map((name,i)=>'<div class="trialRow"><div class="trialName">'+name+
+      '<small>'+amount(scale.values[i],r)+'</small></div><div class="trialPlot">'+
+      (perShare?'<b>'+axis(levels[i])+'</b>':'')+
+      '<div class="trialTrack" aria-hidden="true"><i style="width:'+Math.max(0,levels[i]/max*100)+'%"></i><span></span></div></div>'+
+      '<div class="trialVerdict"><b></b><small></small></div></div>').join("")+
+    '<div class="trialNote">'+lang("固定股本和估值假设，估值高于模拟市值才通过。试算不改变收盘排名。","Shares and valuations stay fixed. Value must exceed simulated cap. Rankings use closing prices.")+'</div></div>';
+  const slider=$("trialSlider"), input=$("trialInput");
+  const bars=[...panel.querySelectorAll(".trialRow")];
+  const update=quote=>{
+    const result=simulatePrice(r,scale,quote);
+    if(!result)return;
+    priceTrial.quote=quote;
+    const simulated=quote!==start;
+    $("priceScore").textContent=(simulated?lang("试算通过 ","Simulated passes "):lang("收盘通过 ","Passes at close "))+result.passed+" / 3";
+    $("trialError").hidden=true;
+    slider.value=quote;
+    if(input){
+      if(input.valueAsNumber!==quote)input.value=quote.toFixed(2);
+    }else $("trialQuote").textContent=axis(quote);
+    $("trialCap").textContent=perShare?lang("对应市值 ","Cap ")+amount(result.cap,r):"";
+    $("trialReset").disabled=!simulated;
+    slider.setAttribute("aria-valuetext",axis(quote));
+    panel.style.setProperty("--trialPosition",100*quote/max+"%");
+    bars.forEach((bar,i)=>{
+      const {pass,gap}=result.tests[i];
+      bar.dataset.pass=String(pass);
+      bar.querySelector(".trialVerdict b").textContent=pass?lang("通过","Pass"):lang("未通过","Fail");
+      bar.querySelector(".trialVerdict small").textContent=(gap>0?"+":"")+fmt(gap*100,Math.abs(gap)<.001?3:1)+"%";
+    });
+  };
+  panel.ontoggle=()=>{if(panel.isConnected && priceTrial?.row===r)priceTrial.open=panel.open;};
+  slider.oninput=()=>update(slider.valueAsNumber);
+  if(input){
+    input.oninput=()=>{
+      if(input.validity.valid && Number.isFinite(input.valueAsNumber))return update(input.valueAsNumber);
+      $("trialError").textContent=lang("请输入 0.01 至 "+fmt(max)+" 元之间的价格，最多两位小数。图中保留上次有效值。",
+        "Enter 0.01 to "+fmt(max)+" CNY with up to two decimals. Last valid result shown.");
+      $("trialError").hidden=false;
+      $("trialReset").disabled=false;
+    };
+    input.onblur=()=>{if($("trialError").hidden)input.value=priceTrial.quote.toFixed(2);};
+  }
+  $("trialReset").onclick=()=>update(start);
+  update(priceTrial.quote);
+}
 function evidence(r){
   const sort=$("sort").value, weak=relative(r,0), checks=priceChecks(r);
   if(en){
-    const status=checks==null?"Price tests pending":checks+" / 3 price tests passed";
+    const status=checks==null?"Price tests pending":checks+" / 3 price tests passed at close";
     const summary=r.quality?"Quality passed · "+status:"Quality screen failed or not applicable · "+t(r.group);
     const gap=weak==null?"No comparable same-day valuation.":"Bear case "+amount(r.values[0],r)+
       (weak===0?" equals market cap.":", "+pct(Math.abs(weak))+(weak<0?" below":" above")+" market cap.");
@@ -424,7 +512,7 @@ function evidence(r){
       '<p>Each price test checks whether the bear case, zero-growth estimate or value at a discount rate 1 percentage point higher exceeds market cap.</p></details>'+
       (r.quality?'<p class="'+(weak<0?"caution":"")+'">'+gap+(checks!==3?" The full set of tests has not passed.":" Verify competitive advantages and margin of safety.")+'</p>':"")+draw+'</div>';
   }
-  const status=checks==null?"三项价格检验待核":"价格检验通过 "+checks+" / 3";
+  const status=checks==null?"三项价格检验待核":"收盘价格检验通过 "+checks+" / 3";
   const summary=r.quality?"质量初筛通过 · "+status:"质量初筛未通过或不适用 · "+r.group;
   const gap=weak==null?"缺少同日可比估值。":"偏弱估值 "+fmt(r.values[0])+" "+unit(r)+"，"+(weak===0?"与市值相同":(weak<0?"低于":"高于")+"市值 "+pct(Math.abs(weak)))+"。";
   const draw=r.drawdown!=null && r.drawdown>-1 && r.cap?
@@ -438,6 +526,7 @@ function evidence(r){
 function detail(){
   const r=selected;
   if(!r){
+    priceTrial=null;
     if(view==="cash" && (active==="零增长仍低估" || active==="高现金流低预期")){
       $("detail").innerHTML='<div class="empty"><h3>'+lang("当前条件下没有公司通过","No company passes the current tests")+'</h3><p>'+lang("可点「净现金为正」对照两种利润率要求，或检查搜索及行业条件。","Compare required margins under Positive net cash, or review search and industry filters.")+'</p></div>';return;
     }
@@ -449,8 +538,10 @@ function detail(){
     (r.cap==null?'<p class="tag warn">'+esc(t(r.capNote||"市值待核"))+lang("，不计算估值差和回撤。",". Valuation gaps and drawdowns are unavailable.")+'</p>' :'')+
     (r.usd?marketBasis(r):"")+
     (view==="cash"?cashEvidence(r):evidence(r))+
+    '<details id="pricePanel"></details>'+
     '<div class="tabs">'+[[0,"企业质量"],[3,"真实现金流"],[4,"股东回报"],[1,"估值检验"],[5,"隐含回报与资产"],[6,"AI 冲击"],[2,"财务与原文"]].map(([i,title])=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t(title)+'</button>').join("")+'</div><section id="body"></section>'+
     '<p class="bottom">'+lang("合并报表","Consolidated")+' · '+esc(r.period || t("报告期待核"))+lang("　披露 "," · Filed ")+link(r.source)+(r.asof?lang("　财务截止 "," · Data through ")+esc(r.asof):'')+(r.listed?lang("　上市 "," · Listed ")+esc(r.listed):'')+'</p>';
+  renderPricePanel(r);
   $("detail").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;detail();});
   if(tab===5){Research.render(r,snapshot);return;}
   if(tab===6){Research.renderAI(r);return;}
@@ -499,7 +590,7 @@ function valuation(r){
     (r.power!=null&&r.modelDate===r.date?'<div class="guide"><h3>'+lang("如果收入停止增长","What if revenue stops growing?")+'</h3><p>'+
       lang("用当前滚动收入和五年经营利润率中位数 "+pct(r.normal_margin)+"，假定维护开支等于折旧摊销、营运资金不变，按基准 WACC 折现并沿用权益调整。该对照不代表清算价值。",
         "This scenario uses trailing revenue and a five-year median operating margin of "+pct(r.normal_margin)+". Maintenance capex equals depreciation and amortization. Working capital is flat. The model retains base WACC and equity adjustments. This does not estimate liquidation value.")+
-      '</p><div class="field"><label for="discount">'+t("市值压力测试")+'</label><input type="range" id="discount" min="-50" max="50" value="0" step="5"><output id="test"></output></div><p id="whatif"></p></div>':'');
+      '</p>'+(priceChecks(r)==null?'<div class="field"><label for="discount">'+t("市值压力测试")+'</label><input type="range" id="discount" min="-50" max="50" value="0" step="5"><output id="test"></output></div><p id="whatif"></p>':'')+'</div>':'');
   if($("discount")){
     const update=()=>{
       const move=Number($("discount").value), cap=r.cap*(1+move/100);
@@ -519,4 +610,10 @@ let initialLanguage="zh-CN";
 $("portfolioButton").onclick=()=>Research.openPortfolio(rows);
 try{initialLanguage=localStorage.getItem(storageKey)||initialLanguage;}catch{}
 setView(new URLSearchParams(location.search).get("view"),false);
+const entryCode=new URLSearchParams(location.search).get("code");
+if(entryCode)selected=rows.find(r=>r.code===entryCode);
 setLanguage(initialLanguage);
+if(entryCode&&selected?.code===entryCode){
+  const button=$("list").querySelector('[aria-pressed="true"]');
+  if(button)$("list").scrollTop=button.offsetTop-$("list").firstElementChild.offsetTop;
+}

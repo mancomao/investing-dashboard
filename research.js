@@ -7,12 +7,20 @@ function irr(cap,cash,payout,growth,dilution,exitYield,n){
   if(![cap,cash,payout,growth,dilution,exitYield,n].every(finite)||cap<=0||cash<=0||payout<0||payout>1||
     growth<=-1||dilution<=-1||exitYield<=0||!Number.isInteger(n)||n<1||n>100)return null;
   const f=(1+growth)/(1+dilution);
-  const pv=rate=>{let v=cash*f**n/exitYield;for(let t=n-1;t>=0;t--)v=(v+cash*payout*f**t)/(1+rate);return v;};
+  const terminal=cash*f**n/exitYield;
+  const distributions=Array.from({length:n},(_,t)=>cash*payout*f**t);
+  if(!finite(terminal)||!distributions.every(finite))return null;
+  const pv=rate=>{let v=terminal;for(let t=n-1;t>=0;t--)v=(v+distributions[t])/(1+rate);return v;};
   let lo=-.999999,hi=1;
   while(pv(hi)>cap&&hi<1e6)hi*=2;
   if(pv(lo)<cap||pv(hi)>cap)return null;
   for(let i=0;i<100;i++){const mid=(lo+hi)/2;if(pv(mid)>cap)lo=mid;else hi=mid;}
   return (lo+hi)/2;
+}
+function requiredGrowth(cap,cash,rate){
+  if(![cap,cash,rate].every(finite)||cap<=0||cash<=0||rate<=0)return null;
+  const g=rate-cash/cap;
+  return finite(g)&&g> -1?g:null;
 }
 function benchmark(row, observations){
   const currency=row.usd?"USD":"CNY";
@@ -31,7 +39,7 @@ function portfolio(input, rows){
   }
   const positions=[...merged.values()], total=input.cash+positions.reduce((s,p)=>s+p.weight,0);
   if(Math.abs(total-1)>1e-6)throw Error("Weights including cash must sum to 1");
-  const sectors={},factors={}, unknown=[], missingShocks=[];let loss=0;
+  const sectors=Object.create(null),factors=Object.create(null), unknown=[], missingShocks=[];let loss=0;
   for(const p of positions){
     const candidates=rows.filter(r=>r.code===p.code&&(!p.board||r.board===p.board));
     const r=candidates.length===1?candidates[0]:null;
@@ -42,7 +50,7 @@ function portfolio(input, rows){
     if(!Array.isArray(tags)||tags.some(t=>typeof t!=="string"))throw Error("factors must be strings");
     for(const f of new Set(tags))factors[f]=(factors[f]||0)+p.weight;
     const shocks=input.shocks||{};
-    const shock=shocks[p.code]??shocks[industry]??shocks.all;
+    const shock=Object.hasOwn(shocks,p.code)?shocks[p.code]:Object.hasOwn(shocks,industry)?shocks[industry]:shocks.all;
     if(!finite(shock))missingShocks.push(p.code);
     else {if(shock< -1||shock>10)throw Error("Shock outside range");loss+=p.weight*shock;}
   }
@@ -61,7 +69,8 @@ function aiStress(sales,margin,assumptions){
      tax<0||tax>1||extraInvestment<0||!Number.isInteger(years)||years<1||years>20)return null;
   const revenue=sales*(1+growth)**years,ebit=revenue*(margin+marginDelta);
   const nopat=x=>x>0?x*(1-tax):x;
-  return {revenue,ebit,incrementalCash:nopat(ebit)-nopat(sales*margin)-extraInvestment};
+  const incrementalCash=nopat(ebit)-nopat(sales*margin)-extraInvestment;
+  return [revenue,ebit,incrementalCash].every(finite)?{revenue,ebit,incrementalCash}:null;
 }
 const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zh=()=>typeof document!=="undefined"&&document.documentElement.lang!=="en";
@@ -90,19 +99,19 @@ function render(row,snapshot){
     [L("已核实可分配现金收益率","Reviewed equity cash yield"),percent(verifiedYield)],
     [L("A 股税前股息率","A-share gross dividend yield"),percent(row.owners?.divYield)],
     [L("净回购收益率 · 扣股权融资","Net buyback yield · after issuance"),percent(r.netBuybackYield)],
-    [L("股东净分配收益率","Net shareholder distribution yield"),percent(r.shareholderYield)]])+ 
+    [L("股东净分配收益率","Net shareholder distribution yield"),percent(r.shareholderYield)]])+
     '<p class="copy">'+L("盈利、现金流和分红属于不同环节，不能相加。股东净分配＝现金分红＋已核实回购现金－发行普通股收到的现金，分母为同日可比市值。回购用途、稀释与窗口须另核实。缺失值不视为零。","Earnings, FCF and dividends overlap; do not add them. Net distributions = dividends + verified repurchase cash − common equity issuance cash, divided by comparable cap. Check purpose, dilution and matching windows. Missing is unknown.")+'</p>'+link(r.shareholderEvidence)+
     '<h3>'+L("同币种利率对照","Same-currency yield comparison")+'</h3>'+grid([
       [L("国债收益率","Government yield"),b?percent(b.yield):"—"],
       [L("观察日期 / 期限","Observation / tenor"),b?b.date+" · "+b.tenor:"—"],
       [L("代理现金收益率减国债","Proxy FCF yield less government yield"),b?.sameDay&&finite(proxyYield)?percent(proxyYield-b.yield):"—"],
-      [L("已核实现金收益率减国债","Reviewed equity yield less government yield"),b?.sameDay&&finite(verifiedYield)?percent(verifiedYield-b.yield):"—"]])+ 
+      [L("已核实现金收益率减国债","Reviewed equity yield less government yield"),b?.sameDay&&finite(verifiedYield)?percent(verifiedYield-b.yield):"—"]])+
     '<p class="copy">'+L("这只是收益率差，并非已估计的股权风险溢价。同日利率缺失时不计算差值；不同币种不交叉比较。","A yield spread is not an estimated equity risk premium. Spreads require a same-day, same-currency rate.")+(b&&!b.sameDay?L(" 当前仅有较早参考观察。"," Only an older observation is available."):"")+' '+link(b)+'</p>'+
     '<h3>'+L("资产质量与可分配现金","Asset quality & distributable cash")+'</h3>'+grid([
       [L("现金等价物扣估算债务","CCE less estimated debt"),number(row.netCash)],
       [L("货币资金扣估算债务","Book cash less estimated debt"),number(row.bookNet)],
       [L("商誉 / 总资产","Goodwill / assets"),percent(r.goodwillRatio)],
-      [L("无形资产 / 总资产","Intangibles / assets"),percent(r.intangibleRatio)]])+ 
+      [L("无形资产 / 总资产","Intangibles / assets"),percent(r.intangibleRatio)]])+
     '<p class="copy">'+L("金额单位沿用本公司页面。账面比例与净现金不证明资产真实可用；须结合附注与权利归属。","Amounts use this company’s displayed unit. Ratios and net cash do not establish recoverability or ownership.")+'</p>'+
     '<table><thead><tr><th>'+L("核查项","Check")+'</th><th>'+L("状态 / 证据","Status / evidence")+'</th></tr></thead><tbody>'+
     Object.entries(names).map(([k,n])=>{const c=(r.assets||[]).find(x=>x.key===k)||{status:"pending"};return '<tr><td>'+L(...n)+'</td><td>'+L(...states[c.status])+' '+link(c)+(c.basis?'<br>'+escape(c.basis):"")+'</td></tr>';}).join("")+'</tbody></table>'+
@@ -125,8 +134,10 @@ function returnLab(row,proxy){
     const out=document.getElementById("returnResults");
     if(!v.every(finite)||!finite(row.cap)||row.cap<=0||cash<=0||g<=-1||d<=-1||p<0||p>1||exit<=0||required<=0){out.textContent=L("请填写有效假设；缺少可比市值或正现金时不计算。","Enter valid assumptions. A positive cash input and comparable cap are required.");return;}
     drafts.set(row.code,v);
+    const implied=requiredGrowth(row.cap,cash,required);
     out.innerHTML=grid([[L("零增长、全部分配价值","No-growth full-payout value"),number(cash/required)],
-      [L("全分配模型所需永续增长","Required growth · full payout"),percent(required-cash/row.cap)]])+ 
+      [L("全分配模型所需永续增长","Required growth · full payout"),percent(implied)]])+
+      (implied===null?'<p>'+L("当前输入下，全分配永续模型没有有效增长解（增长须大于 −100%）。","The full-payout perpetuity has no valid growth solution for these inputs (growth must exceed −100%).")+'</p>':"")+
       '<table><thead><tr><th>'+L("持有期","Holding period")+'</th><th>IRR</th><th>'+L("较要求回报（百分点）","vs. required (pp)")+'</th></tr></thead><tbody>'+[3,5,10].map(n=>{const r=irr(row.cap,cash,p,g,d,exit,n);return '<tr><td>'+n+L(" 年"," years")+'</td><td>'+percent(r)+'</td><td>'+(finite(r)?((r-required)*100).toFixed(2):"—")+'</td></tr>';}).join("")+'</tbody></table>'+
       '<h4>'+L("五年 IRR：现金增长 × 退出收益率","5Y IRR: cash growth × exit yield")+'</h4><table><thead><tr><th>'+L("年增长","Growth")+'</th>'+[-.02,0,.02].map(x=>'<th>'+percent(exit+x)+'</th>').join("")+'</tr></thead><tbody>'+[-.05,0,.05].map(x=>'<tr><td>'+percent(g+x)+'</td>'+[-.02,0,.02].map(y=>'<td>'+percent(irr(row.cap,cash,p,g+x,d,exit+y,5))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
   };
@@ -165,7 +176,7 @@ function openPortfolio(rows){
     for(const p of portfolioState.positions){input.positions.push({code:p.code.trim(),weight:optional(p.weight),industry:p.industry.trim()||undefined,factors:p.factors.split(/[,，]/).map(s=>s.trim()).filter(Boolean)});if(p.shock!=="")input.shocks[p.code.trim()]=optional(p.shock);}
     const p=portfolio(input,rows);
     out.innerHTML=grid([[L("现金","Cash"),percent(p.cash)],[L("权益暴露","Equity"),percent(p.equity)],[L("等效等权持仓数","Effective equity positions"),number(p.effective)],
-      [L("组合压力影响","Portfolio price stress"),percent(p.stress)]])+ 
+      [L("组合压力影响","Portfolio price stress"),percent(p.stress)]])+
       '<p>'+L("超限项：","Limit breaches: ")+escape(p.breaches.join(", ")||L("已设定上限内；未设上限的维度不判断","Within supplied limits; unset limits are not assessed"))+'</p>'+
       '<p>'+L("未匹配证券：","Unmatched securities: ")+escape(p.unknown.join(", ")||"—")+'</p><p>'+L("缺少压力假设：","Missing shocks: ")+escape(p.missingShocks.join(", ")||"—")+'</p>'+
       '<h3>'+L("行业暴露","Industry exposure")+'</h3>'+grid(Object.entries(p.sectors).map(([k,v])=>[k,percent(v)]))+
@@ -173,7 +184,7 @@ function openPortfolio(rows){
   }catch(e){out.textContent=L("输入有误：","Invalid input: ")+e.message;}};
   dialog.showModal();
 }
-const api={irr,benchmark,portfolio,aiStress,render,renderAI,openPortfolio};
+const api={irr,requiredGrowth,benchmark,portfolio,aiStress,render,renderAI,openPortfolio};
 root.Research=api;
 if(typeof module!=="undefined")module.exports=api;
 })(globalThis);

@@ -1,5 +1,6 @@
 "use strict";
 const english = Object.freeze({
+  "组合风险":"Portfolio risk", "回报与风险":"Returns & risk", "隐含回报与资产":"Returns & assets", "AI 冲击":"AI impact",
   "研究视角":"Research views", "综合价值":"Value", "优质企业":"Quality", "低预期与真实现金流":"Cash & expectations", "DCF 估值":"DCF",
   "真实现金流":"Cash quality", "股东回报":"Shareholder returns", "双期现金收益率 ↓":"Lower cash yield ↓", "税前股息率 ↓":"Dividend yield ↓",
   "双期现金收益率":"Lower cash yield", "税前股息率":"Gross dividend yield", "全部 A 股":"All A-shares", "TTM 达标":"TTM pass",

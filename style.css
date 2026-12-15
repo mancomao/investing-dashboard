@@ -106,3 +106,6 @@ html[lang=en] .tabs button{line-height:1.3}
 #comparison td:first-child button{color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 #comparison tbody tr:hover td{background:var(--tint)}
 @media(max-width:760px){#comparison{padding:13px}#comparison h2{font-size:16px}#comparison td:first-child button{white-space:normal;width:92px}}
+
+.research-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0}.research-metrics>div{background:#f1f5f2;padding:12px;border-radius:8px}.research-metrics small,.research-metrics strong{display:block}.research-metrics strong{font-size:1.2rem;margin-top:6px}.tabs{flex-wrap:wrap}#portfolioResearch{max-width:850px;width:90vw}#returnLab{margin-top:24px}#returnLab table{font-variant-numeric:tabular-nums}#body dd{white-space:pre-wrap;overflow-wrap:anywhere}#body>table,#returnLab table{display:block;overflow-x:auto}#portfolioHoldings input{min-width:90px}
+@media(max-width:760px){.bar{height:auto;min-height:56px;flex-wrap:wrap;padding-block:8px}.brand{margin-right:auto}.stamp{display:none}}

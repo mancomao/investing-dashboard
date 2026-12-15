@@ -2,7 +2,8 @@
 // Cash screens are separate from the existing quality and price rankings.
 const views={
   value:["综合价值","全部","value",0], quality:["优质企业","质量初筛","median_roic",0],
-  cash:["低预期与真实现金流","高现金流低预期","cash",3], dcf:["DCF 估值","同日 DCF","base",1]
+  cash:["低预期与真实现金流","高现金流低预期","cash",3], dcf:["DCF 估值","同日 DCF","base",1],
+  returns:["回报与风险","全部","value",5]
 };
 let view="value", hurdle=.06, useBook=false, flatSales=false;
 function resetCash(){hurdle=.06;useBook=false;flatSales=false;}
@@ -134,22 +135,7 @@ function ownerTab(r){
 }
 // Year 1 distributable cash C, annual per-share factor f. Exit at C * f^N / exit yield.
 function holderIRR(cap,cash,payout,growth,dilution,exitYield,n){
-  if(![cap,cash,payout,growth,dilution,exitYield,n].every(Number.isFinite)||cap<=0||cash<=0||
-     payout<0||payout>1||growth<=-1||dilution<=-1||exitYield<=0||!Number.isInteger(n)||n<1)return null;
-  const f=(1+growth)/(1+dilution);
-  const present=rate=>{
-    let v=cash*f**n/exitYield;
-    for(let year=n-1;year>=0;year--)v=(v+cash*payout*f**year)/(1+rate);
-    return v;
-  };
-  let low=-.999999,high=1;
-  while(present(high)>cap&&high<1e6)high*=2;
-  if(present(low)<cap||present(high)>cap)return null;
-  for(let i=0;i<75;i++){
-    const mid=(low+high)/2;
-    if(present(mid)>cap)low=mid;else high=mid;
-  }
-  return (low+high)/2;
+  return Research.irr(cap,cash,payout,growth,dilution,exitYield,n);
 }
 const assumptions=new Map();
 function valuationExtras(r){
@@ -338,7 +324,7 @@ function compareRows(a,b,sort){
 const capText=r=>r.cap!=null?amount(r.cap,r):r.screenCap!=null?lang("参考 ","Est. ")+amount(r.screenCap,r):t("市值待核");
 let active="全部", selected, tab=0, series="市值", matches=[];
 const storageKey="investing-dashboard.language";
-const staticText=[...document.querySelectorAll("title,.brand span,#rules,.intro h1,.intro small,#presets>*,.sr,#sort option,#reset,footer,#guide button,#closeCompare,#guide h2,#guide h3,#guide p:not(:last-of-type),#guide a,#guide span")].map(el=>[el,el.textContent]);
+const staticText=[...document.querySelectorAll("title,.brand span,#rules,#portfolioButton,.intro h1,.intro small,#presets>*,.sr,#sort option,#reset,footer,#guide button,#closeCompare,#guide h2,#guide h3,#guide p:not(:last-of-type),#guide a,#guide span")].map(el=>[el,el.textContent]);
 const labels=[...document.querySelectorAll("[aria-label]")].map(el=>[el,el.getAttribute("aria-label")]);
 function options(id,title,items) {
   const select=$(id), old=select.value;
@@ -463,9 +449,11 @@ function detail(){
     (r.cap==null?'<p class="tag warn">'+esc(t(r.capNote||"市值待核"))+lang("，不计算估值差和回撤。",". Valuation gaps and drawdowns are unavailable.")+'</p>' :'')+
     (r.usd?marketBasis(r):"")+
     (view==="cash"?cashEvidence(r):evidence(r))+
-    '<div class="tabs">'+[[0,"企业质量"],[3,"真实现金流"],[4,"股东回报"],[1,"估值检验"],[2,"财务与原文"]].map(([i,title])=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t(title)+'</button>').join("")+'</div><section id="body"></section>'+
+    '<div class="tabs">'+[[0,"企业质量"],[3,"真实现金流"],[4,"股东回报"],[1,"估值检验"],[5,"隐含回报与资产"],[6,"AI 冲击"],[2,"财务与原文"]].map(([i,title])=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t(title)+'</button>').join("")+'</div><section id="body"></section>'+
     '<p class="bottom">'+lang("合并报表","Consolidated")+' · '+esc(r.period || t("报告期待核"))+lang("　披露 "," · Filed ")+link(r.source)+(r.asof?lang("　财务截止 "," · Data through ")+esc(r.asof):'')+(r.listed?lang("　上市 "," · Listed ")+esc(r.listed):'')+'</p>';
   $("detail").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;detail();});
+  if(tab===5){Research.render(r,snapshot);return;}
+  if(tab===6){Research.renderAI(r);return;}
   if(tab===3){cashTab(r);return;}
   if(tab===4){ownerTab(r);return;}
   if(tab===1){valuation(r);valuationExtras(r);return;}
@@ -528,6 +516,7 @@ function financials(r){
     '<p class="copy">'+lang("原文定位到合并利润表、现金流量表、资产负债表与补充资料。自由现金流为观察值，经营 ROIC 为估算值。缺失、待核实或不适用的数值以 — 标记。","See the consolidated income statement, cash flow statement, balance sheet and supplementary disclosures. Free cash flow is observed and operating ROIC is estimated. A dash means missing, unverified or inapplicable.")+'</p>';
 }
 let initialLanguage="zh-CN";
+$("portfolioButton").onclick=()=>Research.openPortfolio(rows);
 try{initialLanguage=localStorage.getItem(storageKey)||initialLanguage;}catch{}
 setView(new URLSearchParams(location.search).get("view"),false);
 setLanguage(initialLanguage);

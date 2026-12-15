@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-14",
+  "files": {
+    ".nojekyll": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "app.js": "14bd944a0d5a909c3fd12c646a865c926e9b4b930d4c33c8fe80a61a47928796",
+    "data.js": "b32a11ef43b911ad4ef002b6274f4d4e9706bd86c6c92acbb0ed7c249274155e",
+    "en.js": "be8e60d0492bbb8b105f01e622a4c263617324c0f8bb1355e465b9ab3739bed6",
+    "index.html": "6a0a30e9ed79e9bcb3aafa8df131ff87c2e409cccea565a7b91c2478fe6f1fb8",
+    "research.js": "4cd6e2cb6944449e54c7b57ea4eaccaa9c8195d7227a1a29968c0408bd9447fc",
+    "style.css": "3911ef39f0c396ed4aa0d24b42dcf7a5e72cbd49cd4bd093aaee2511e6e79b1f"
+  },
+  "input_sha256": "901f4c109655ba7a2316f278a93ac1b49249c854bc32d225c7b1f11825ed8807",
+  "schema": 1
+}

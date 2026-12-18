@@ -34,6 +34,7 @@ const usCashGroups={
   "现金流为负":r=>r.fcf<0||r.medianFCF<0
 };
 function setView(name,update=true,usd=false){
+  if(name==="us"){name="cash";usd=true;}
   view=Object.hasOwn(views,name)?name:"value";
   usCash=view==="cash"&&usd;
   [,active,$("sort").value,tab]=views[view];
@@ -42,13 +43,32 @@ function setView(name,update=true,usd=false){
     const url=new URL(location.href);
     if(view==="value")url.searchParams.delete("view");else url.searchParams.set("view",view);
     if(usCash)url.searchParams.set("market","us");else url.searchParams.delete("market");
+    url.searchParams.delete("code");
     try{history.replaceState(null,"",url);}catch{} // Offline copies
   }
 }
+function openUSCash(keepQuery=false){
+  for(const k of ["board","route","industry"])$(k).value="";
+  if(!keepQuery)$("query").value="";
+  setView("us");
+  render(false);
+}
 function renderViews(){
   const lenses=$("lenses"), filters=$("cashFilters");
-  lenses.innerHTML=Object.entries(views).map(([k,v])=>'<button data-view="'+k+'" aria-pressed="'+(k===view)+'">'+t(v[0])+'</button>').join("");
-  lenses.onclick=e=>{if(e.target.dataset.view){setView(e.target.dataset.view,true,!!selected?.usd || usCash);render();}};
+  const current=usCash?"us":view;
+  const lens=(k,label)=>'<button data-view="'+k+'" aria-pressed="'+(k===current)+'">'+label+'</button>';
+  lenses.innerHTML=Object.entries(views).map(([k,v])=>lens(k,t(v[0]))+
+    (k==="cash"?lens("us",lang("美股 · 静瑞思路","US · Jingrui approach")):"")).join("");
+  lenses.onclick=e=>{
+    const next=e.target.dataset.view;
+    if(next==="us")return openUSCash();
+    if(!next)return;
+    if(next==="cash"&&usCash){
+      for(const k of ["board","route","industry","query"])$(k).value="";
+    }
+    setView(next,true,!usCash&&!!selected?.usd);
+    render(false);
+  };
   $("presets").hidden=view!=="value";
   filters.hidden=view!=="cash";
   if(view==="flat")return {
@@ -112,15 +132,73 @@ function margins(r){
     lang("基准路径保留预测现金流，反推稳定期 EBIT 利润率。收入不增长时按当前收入、基准税率与 WACC 反推，维持性投入等于折旧摊销。","The base case keeps forecast cash flows and solves for the terminal EBIT margin. Flat sales uses current revenue, base tax and WACC, with maintenance equal to D&A.")+'</p>';
 }
 const yieldText=v=>Number.isFinite(v)?fmt(100*v,2)+"%":"—";
-const powerGap=r=>r.modelDate===r.date&&r.cap>0&&Number.isFinite(r.power)?r.power/r.cap-1:null;
+const powerCoverage=r=>r.modelDate===r.date&&r.cap>0&&Number.isFinite(r.power)?r.power/r.cap:null;
+const powerGap=r=>powerCoverage(r)==null?null:powerCoverage(r)-1;
+function usScenario(r,margin,rate,cap){
+  const p=r.powerInputs;
+  if(!p||powerCoverage(r)==null||!(cap>0&&rate>0&&r.sales>0)||
+     ![cap,rate,margin,r.sales,r.fcf,r.medianFCF,p.tax,p.excess,p.other,p.debt,p.claims,p.minority].every(Number.isFinite))return null;
+  const profit=r.sales*margin*(1-p.tax), operating=profit/rate;
+  const bridge=p.excess+p.other-p.debt-p.claims;
+  const equity=Math.max(0,operating+bridge)*(1-p.minority);
+  return {profit,operating,bridge,equity,coverage:equity/cap,ttm:r.fcf/cap,median:r.medianFCF/cap};
+}
+function usSummary(r){
+  const p=r.powerInputs, base=usScenario(r,p?.margin,r.wacc,r.cap);
+  const row=(label,value)=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>';
+  const header='<section class="usSummary"><div class="spread"><h3>'+lang("静瑞思路 · 美股现金流估值","Jingrui approach · US cash valuation")+'</h3>'+
+    (usCash?'':'<a href="?view=cash&amp;market=us&amp;code='+encodeURIComponent(r.code)+'">'+lang("进入美股分组 ↗","US view ↗")+'</a>')+'</div>'+
+    '<div class="usFigures">'+row(lang("近十二个月现金收益率","Trailing FCF yield"),yieldText(r.cashYield))+
+    row(lang("三财年中位现金收益率","3Y median FCF yield"),yieldText(r.medianYield))+
+    row(lang("零增长价值覆盖率","Flat-sales coverage"),pct(powerCoverage(r)))+'</div>';
+  if(!base)return header+'<small>'+lang("完整试算参数待核。","Calculation inputs pending.")+'</small></section>';
+  const flows=r.history.slice(0,3).map(h=>esc(h[0])+'　'+money(h[3])).join(' ／ ');
+  return header+'<details id="usMath"><summary>'+lang("查看计算过程与试算","See calculations and test assumptions")+'</summary>'+
+    '<p>'+lang("合并报表 · ","Consolidated · ")+unit(r)+' · '+esc(r.period)+' · '+link(r.source)+'</p>'+
+    '<h4>'+lang("1　过去一年留下多少现金？","1　Trailing free cash flow")+'</h4>'+
+    '<p>'+lang("经营现金流 − 现金资本开支","Operating cash flow − cash capex")+' = '+money(r.cfo)+' − '+money(r.capex)+' = '+money(r.fcf)+
+      '<br>'+money(r.fcf)+' ÷ '+money(r.cap)+' = <b>'+yieldText(r.cashYield)+'</b></p>'+
+    '<h4>'+lang("2　近三财年取中位数，再除以同一市值","2　Median annual FCF divided by the same market cap")+'</h4>'+
+    '<p>'+flows+'<br>'+money(r.medianFCF)+' ÷ '+money(r.cap)+' = <b>'+yieldText(r.medianYield)+'</b></p>'+
+    '<h4>'+lang("3　收入不增长，能支撑多少市值？","3　How much of the price can flat sales support?")+'</h4>'+
+    '<p>'+lang("滚动收入 × 五年中位经营利润率 ×（1 − 模型税率）","TTM sales × 5Y median EBIT margin × (1 − model tax rate)")+
+    '<br>'+money(r.sales)+' × '+yieldText(p.margin)+' × (1 − '+pct(p.tax)+') ≈ '+money(base.profit)+'</p>'+
+    '<p>'+lang("超额现金 ＋ 非经营资产 − 债务 − 其他优先索取权","Excess cash + other assets − debt − other claims")+
+    '<br>'+money(p.excess)+' + '+money(p.other)+' − '+money(p.debt)+' − '+money(p.claims)+' ≈ '+money(base.bridge)+'</p>'+
+    '<p>'+lang("税后经营利润 ÷ WACC ＋ 净调整，负值归零后按归母比例折算。","After-tax operating profit / WACC plus adjustments, floored at zero and scaled to the parent share.")+
+    '<br>'+money(base.profit)+' ÷ '+pct(r.wacc)+' + ('+money(base.bridge)+') ≈ '+money(base.operating+base.bridge)+
+    (p.minority?' · '+lang("归母比例 ","Parent share ")+pct(1-p.minority):"")+
+    '<br><b>'+money(r.power)+' ÷ '+money(r.cap)+' = '+pct(powerCoverage(r))+'</b> · '+lang("相对市值差额 ","Gap ")+pct(powerGap(r))+'</p>'+
+    '<p>'+lang("假定维持性开支等于折旧摊销，营运资金不变。覆盖率表示情景股权价值占市值的比例，不能据此预测跌幅。两项现金收益率也不代表股东到手回报。",
+    "Maintenance equals D&A and working capital is flat. Coverage is scenario equity divided by market cap. It does not predict downside. FCF yields do not measure cash payouts.")+'</p>'+
+    '<div class="usTrial"><div class="spread"><b>'+lang("调整假设 · 仅本页试算","Try other assumptions")+'</b><button id="usReset" class="outline">'+lang("恢复","Reset")+'</button></div>'+
+    '<label>'+lang("经营利润率","EBIT margin")+'<select id="usMargin"><option value="history">'+lang("五年中位 ","5Y median ")+yieldText(p.margin)+'</option>'+
+      (Number.isFinite(r.margin)?'<option value="current">'+lang("近十二个月 ","TTM ")+yieldText(r.margin)+'</option>':'')+'</select></label>'+
+    '<label>WACC <input id="usRate" type="range" min="2" max="25" step="0.1" value="'+fmt(r.wacc*100,1)+'"><output id="usRateValue"></output></label>'+
+    '<label>'+lang("市值变动","Cap change")+'<input id="usMove" type="range" min="-75" max="75" value="0"><output id="usMoveValue"></output></label>'+
+    '<div id="usResult" aria-live="polite"></div></div></details></section>';
+}
+function bindUSTrial(r){
+  if(!$("usMath"))return;
+  const rate=$("usRate"),move=$("usMove"),margin=$("usMargin");
+  const update=()=>{
+    const cap=r.cap*(1+move.valueAsNumber/100),w=rate.valueAsNumber/100;
+    const result=usScenario(r,margin.value==="current"?r.margin:r.powerInputs.margin,w,cap);
+    $("usRateValue").textContent=pct(w);
+    $("usMoveValue").textContent=move.value+"%";
+    $("usResult").innerHTML=metrics([[lang("滚动收益率","TTM yield"),yieldText(result.ttm)],
+      [lang("三年中位收益率","3Y yield"),yieldText(result.median)],[lang("零增长股权价值","Flat-sales equity"),money(result.equity)],
+      [lang("零增长覆盖率","Coverage"),pct(result.coverage)]]);
+  };
+  rate.oninput=move.oninput=margin.onchange=update;
+  $("usReset").onclick=()=>{margin.value="history";rate.value=rate.defaultValue;move.value=0;update();};
+  update();
+}
 function usCashDetail(r){
-  const gap=powerGap(r);
-  return metrics([[lang("TTM 收益率","TTM yield"),yieldText(r.cashYield)],[lang("三年中位收益率","3Y median yield"),yieldText(r.medianYield)],
-    ["双期现金收益率",yieldText(lowerYield(r))],["正自由现金流年数",r.positive==null?"—":r.positive+" / 5"]])+
-    '<h3>'+lang("当前价格需要多少现金流？","How much cash does this price require?")+'</h3>'+
-    metrics([[lang("双期较低现金流","Lower FCF"),money(lowerYield(r)==null?null:Math.min(r.fcf,r.medianFCF))],
+  return '<h3>'+lang("当前价格需要多少现金流？","How much cash does this price require?")+'</h3>'+
+    metrics([["双期现金收益率",yieldText(lowerYield(r))],["正自由现金流年数",r.positive==null?"—":r.positive+" / 5"],
       [yieldText(hurdle)+lang(" 所需年现金流"," annual FCF needed"),money(r.cap>0?r.cap*hurdle:null)],
-      [lang("零增长股权对照","Flat-sales equity"),money(r.power)],["相对市值",pct(gap)]])+
+      [lang("零增长股权对照","Flat-sales equity"),money(r.power)]])+
     '<p class="copy">'+lang("所需年现金流等于市值乘所选收益率。零增长对照另用当前收入、五年经营利润率中位数和基准 WACC，假设维护开支等于折旧摊销，营运资金不变，沿用原模型权益调整。详见「估值检验」。",
       "Required FCF is market cap times the selected yield. Flat-sales equity uses current sales, five-year median EBIT margin, base WACC and equity bridge, maintenance equal to D&A and fixed working capital. See Valuation.")+'</p>'+
     (lowerYield(r)!=null&&lowerYield(r)<=0?'<p class="caution">'+lang("至少一期现金流非正，不能据此给出正的永续分配价值。","Nonpositive cash flow in at least one window precludes a positive payout perpetuity.")+'</p>':"")+
@@ -266,10 +344,11 @@ function compareCash(){
   const button=(r,i)=>'<button data-index="'+i+'">'+esc(r.name)+' · '+esc(r.code)+'</button>';
   const domesticTable=()=>table(header,matches.map((r,i)=>[button(r,i),pct(r.cashYield),pct(r.medianYield),
     pct(r.owners?.divYield),money(r.netCash),money(r.bookNet),pct(r.cashImplied),pct(r.flatMargin),pct(r.marginAnchor),issues(r)]));
-  const usTable=()=>table([lang("公司","Company"),"双期现金收益率",lang("TTM 收益率","TTM yield"),lang("三年中位 / 市值","3Y / cap"),
+  const usTable=()=>table([lang("公司","Company"),lang("TTM 收益率","TTM yield"),lang("三年中位 / 市值","3Y / cap"),
+      lang("零增长覆盖率","Flat-sales coverage"),"双期现金收益率",
       lang("扣债后现金","Cash less debt"),lang("零增长对照","Flat-sales equity"),"相对市值",lang("基准所需","Base required"),
       lang("零增长所需","Flat required"),lang("五年中位利润率","5Y margin")],
-    matches.map((r,i)=>[button(r,i),yieldText(lowerYield(r)),yieldText(r.cashYield),yieldText(r.medianYield),money(r.netCash),
+    matches.map((r,i)=>[button(r,i),yieldText(r.cashYield),yieldText(r.medianYield),pct(powerCoverage(r)),yieldText(lowerYield(r)),money(r.netCash),
       money(r.power),pct(powerGap(r)),pct(r.cashImplied),pct(r.flatMargin),pct(r.marginAnchor)]));
   $("sideBySide").innerHTML='<h2>'+title+'</h2><p class="copy">'+matches[0].date+' · '+unit(matches[0])+' · '+
     lang("利润率均为 EBIT 口径。点击公司查看证据。","EBIT margins. Select a company for evidence.")+'</p>'+(usCash?usTable():domesticTable());
@@ -439,9 +518,17 @@ for(const button of $("language").querySelectorAll("button")){
     try{localStorage.setItem(storageKey,document.documentElement.lang);}catch{} // Offline or disabled storage
   };
 }
+const usNames={
+  NVDA:"英伟达 輝達 辉达 英偉達", AAPL:"苹果 蘋果", AMD:"超威半导体 超微半导体 超微半導體",
+  AMZN:"亚马逊 亞馬遜", ARM:"安谋 安謀", GOOGL:"谷歌 Google GOOG", INTC:"英特尔 英特爾",
+  META:"脸书 臉書 Facebook", MSFT:"微软 微軟", TSLA:"特斯拉", TSM:"台积电 台積電 臺積電 TSMC 2330"
+};
+const queryKey=s=>s.toLowerCase().replace(/\s+/g,"");
+const searchNames=new Map(rows.map(r=>[r,queryKey(r.code+"|"+r.name+"|"+(usNames[r.code]||"").replaceAll(" ","|"))]));
+const usRows=rows.filter(r=>r.usd);
 function render(reset=true){
-  const q=$("query").value.trim().toLowerCase().replaceAll(" ","");
-  const filtered=rows.filter(r=>(view!=="cash"||r.usd===usCash) && (r.code+r.name).toLowerCase().replaceAll(" ","").includes(q) &&
+  const q=queryKey($("query").value);
+  const filtered=rows.filter(r=>(view!=="cash"||r.usd===usCash) && searchNames.get(r).includes(q) &&
     (!$("board").value || r.board===$("board").value) && (!$("route").value || r.routes.includes($("route").value)) &&
     (!$("industry").value || r.industry===$("industry").value));
   const available=renderViews();
@@ -465,8 +552,9 @@ function render(reset=true){
   $("count").textContent=matches.length+lang(" 家 · "," results · ")+(view==="flat"?t(active):sort==="value"?matches.filter(r=>r.quality).length+lang(" 家通过初筛"," quality passes"):t(label));
   $("list").innerHTML=matches.map((r,i)=>{
     const metric=sort==="cash"?lowerYield(r):sort==="dividend"?r.owners?.divYield:sort==="median_roic"?r.median_roic:label==="三年市值回撤"?r.drawdown:comparison(r,sort);
-    const metricLabel=sort==="value" && !r.quality?"未过初筛或不适用":label;
-    const indicator=sort==="value" && !r.quality?"—":sort==="cash"?yieldText(metric):pct(metric);
+    const showCash=r.usd&&sort==="value";
+    const metricLabel=showCash?lang("静瑞思路 · 双期现金收益率","Jingrui · Lower cash yield"):sort==="value" && !r.quality?"未过初筛或不适用":label;
+    const indicator=showCash?yieldText(lowerYield(r)):sort==="value" && !r.quality?"—":sort==="cash"?yieldText(metric):pct(metric);
     return '<button data-i="'+i+'" aria-pressed="'+(r===selected)+'">'+
       '<div class="spread"><strong><span class="position">'+(i+1)+'</span>'+esc(r.name)+'</strong><span class="amount">'+capText(r)+'</span></div>'+
       '<div class="spread"><span>'+esc(r.code)+' · '+esc(t(r.board))+'</span><span>'+t(r.group)+'</span></div>'+
@@ -474,20 +562,35 @@ function render(reset=true){
       '<div class="spread"><span>'+t(metricLabel)+'</span><b class="key'+(metric<0 && indicator!=="—"?" negative":"")+'">'+indicator+'</b></div>')+
       (label!=="三年市值回撤" && r.drawdown!=null?'<div class="spread"><span>'+t("三年市值回撤")+'</span><span>'+pct(r.drawdown)+'</span></div>':'')+'</button>';
   }).join("") || '<p class="empty">'+lang("暂无符合条件的公司","No matches")+'</p>';
+  if(!matches.length && q && usRows.some(r=>searchNames.get(r).includes(q))){
+    $("list").innerHTML='<p class="empty">'+lang("当前分组未包含该美股。","This US stock is outside the current group.")+
+      ' <button id="openUSResult" class="outline">'+lang("查看美股 · 静瑞思路","Show US cash valuation")+'</button></p>';
+    $("openUSResult").onclick=()=>openUSCash(true);
+  }
   $("list").scrollTop=0;
   detail();
 }
 $("list").onclick=e=>{
-  const b=e.target.closest("button"); if(!b)return;
+  const b=e.target.closest("button[data-i]"); if(!b)return;
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   selected=matches[+b.dataset.i];b.setAttribute("aria-pressed","true");
+  if(usCash){
+    const url=new URL(location.href);
+    url.searchParams.set("code",selected.code);
+    try{history.replaceState(null,"",url);}catch{} // Offline copies
+  }
   detail();if(matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
 };
 for(const button of $("presets").querySelectorAll("button")){
   button.onclick=()=>{setView("value");active=button.dataset.group;$("sort").value=button.dataset.sort;render();};
 }
 for(const id of ["board","route","industry","sort"]) $(id).onchange=()=>render();
-$("query").oninput=()=>render();
+$("query").oninput=()=>{
+  const q=queryKey($("query").value);
+  if(view==="cash"&&!usCash&&q&&usRows.some(r=>searchNames.get(r).includes(q))&&
+      !rows.some(r=>!r.usd&&searchNames.get(r).includes(q)))return openUSCash(true);
+  render();
+};
 $("reset").onclick=()=>{for(const k of ["board","route","industry","query"])$(k).value="";resetCash();priceTrial=null;setView("value");series="市值";render();};
 let priceTrial=null;
 function renderPricePanel(r){
@@ -557,11 +660,6 @@ function renderPricePanel(r){
 }
 function evidence(r){
   const sort=$("sort").value, weak=relative(r,0), checks=priceChecks(r);
-  if(r.usd){
-    return '<div class="evidence"><b>'+lang("双期现金收益率 ","Lower cash yield ")+yieldText(lowerYield(r))+
-      lang(" · 零增长估值相对市值 "," · Flat-sales gap ")+pct(powerGap(r))+'</b> · '+
-      '<a href="?view=cash&amp;market=us&amp;code='+encodeURIComponent(r.code)+'">'+lang("查看美股现金流检验","US cash checks")+' ↗</a></div>';
-  }
   if(en){
     const status=checks==null?"Price tests pending":checks+" / 3 price tests passed at close";
     const summary=r.quality?"Quality passed · "+status:"Quality screen failed or not applicable · "+t(r.group);
@@ -598,12 +696,13 @@ function detail(){
   const tags=r.routes.concat(r.group, r.quality && r.trough ? ["经营承压"] : [], groups["低于基准"](r)?["低于基准"]:[]).map(v=>'<span class="tag">'+t(v)+'</span>').join("")+r.checks.map(v=>'<span class="tag warn">'+t(v)+'</span>').join("");
   $("detail").innerHTML='<div class="spread head"><div><small>'+esc(r.code)+'　'+esc(t(r.board))+' · '+esc(t(r.industry))+'</small><h2>'+esc(r.name)+'</h2><div class="tags">'+tags+'</div></div><div class="price"><small>'+t(capLabel)+' · '+unit(r)+'</small><strong>'+money(r.cap??r.screenCap)+'</strong><small>'+r.date+'</small></div></div>'+
     (r.cap==null?'<p class="tag warn">'+esc(t(r.capNote||"市值待核"))+lang("，不计算估值差和回撤。",". Valuation gaps and drawdowns are unavailable.")+'</p>' :'')+
-    (r.usd?marketBasis(r):"")+
-    (view==="cash"?cashEvidence(r):evidence(r))+
+    (r.usd?marketBasis(r)+usSummary(r):"")+
+    (view==="cash"?cashEvidence(r):r.usd?"":evidence(r))+
     '<details id="pricePanel"></details>'+
     '<div class="tabs">'+[[0,"企业质量"],[3,"真实现金流"],[4,"股东回报"],[1,"估值检验"],[5,"隐含回报与资产"],[6,"AI 冲击"],[2,"财务与原文"]].map(([i,title])=>'<button data-tab="'+i+'" aria-selected="'+(tab===i)+'">'+t(title)+'</button>').join("")+'</div><section id="body"></section>'+
     '<p class="bottom">'+lang("合并报表","Consolidated")+' · '+esc(r.period || t("报告期待核"))+lang("　披露 "," · Filed ")+link(r.source)+(r.asof?lang("　财务截止 "," · Data through ")+esc(r.asof):'')+(r.listed?lang("　上市 "," · Listed ")+esc(r.listed):'')+'</p>';
   renderPricePanel(r);
+  if(r.usd)bindUSTrial(r);
   $("detail").querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=+b.dataset.tab;detail();});
   if(tab===5){Research.render(r,snapshot);return;}
   if(tab===6){Research.renderAI(r);return;}
@@ -689,11 +788,12 @@ function financials(r){
 let initialLanguage="zh-CN";
 $("portfolioButton").onclick=()=>Research.openPortfolio(rows);
 try{initialLanguage=localStorage.getItem(storageKey)||initialLanguage;}catch{}
-const params=new URLSearchParams(location.search),entryCode=params.get("code");
-setView(params.get("view"),false,params.get("market")==="us");
+const params=new URLSearchParams(location.search),entryCode=params.get("code")?.toUpperCase();
 if(entryCode)selected=rows.find(r=>r.code===entryCode);
+setView(params.get("view"),false,params.get("market")==="us"||!!selected?.usd);
 setLanguage(initialLanguage);
 if(entryCode&&selected?.code===entryCode){
   const button=$("list").querySelector('[aria-pressed="true"]');
   if(button)$("list").scrollTop=button.offsetTop-$("list").firstElementChild.offsetTop;
+  if(selected.usd && matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
 }

@@ -158,3 +158,39 @@ html[lang=en] .tabs button{line-height:1.3}
  .trialName small,.trialVerdict small{font-size:11.5px;min-width:0}
  .trialPlot b{font-size:11.5px}
 }
+
+/* Keep the US cash view and the three closing measures visible outside the DCF tab. */
+#lenses{flex-wrap:wrap}
+#lenses [data-view=us]{color:var(--green);font-weight:650;background:var(--tint);border-radius:7px 7px 0 0}
+#lenses [data-view=us][aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.usSummary{margin:12px 0;padding:15px 18px 10px;background:#f1f7f3;border:1px solid #c7dcd0;border-radius:11px;color:var(--green)}
+.usSummary h3{margin:0;font-size:15px}
+.usSummary .spread{flex-wrap:wrap;gap:5px}
+.usSummary a{font-size:13px}
+.usFigures{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.usFigures>div+div{padding-left:14px;border-left:1px solid #c7dcd0}
+.usFigures strong{font-size:clamp(19px,2vw,26px);line-height:1.4;display:block;font-variant-numeric:tabular-nums}
+#usMath{border-top:1px solid #c7dcd0;font-size:14px;color:var(--ink)}
+#usMath summary{cursor:pointer;padding:10px 0 2px;font-weight:600;color:var(--green)}
+#usMath h4{margin:14px 0 4px}
+#usMath p{margin:6px 0;line-height:1.65;color:#445c51;overflow-wrap:anywhere}
+.usTrial{margin:16px 0 6px;border-radius:9px;padding:14px;background:white}
+.usTrial label{display:flex;gap:12px;align-items:center;margin-top:10px;color:var(--dim)}
+.usTrial input,.usTrial select{width:auto;flex:1;min-width:0;accent-color:var(--green)}
+.usTrial output{min-width:50px;text-align:right}
+#usResult .numbers{margin:15px 0 0}
+#usResult .numbers strong{font-size:17px}
+@media(max-width:960px){
+ .usSummary{padding:12px}
+ .usFigures{gap:7px}
+ .usFigures>div+div{padding-left:8px}
+ .usFigures small{font-size:12px;line-height:1.45;display:block;text-wrap:balance}
+ .usFigures>div{display:flex;flex-direction:column;justify-content:space-between}
+ .usTrial{padding:10px}
+}
+@media(max-width:760px){
+ #lenses [data-view=us]{border-radius:6px;border-color:#98bcaa}
+ #lenses [data-view=returns]{grid-column:1/-1}
+ .usTrial label{gap:6px;font-size:13px}
+ .usTrial select{font-size:12px}
+}

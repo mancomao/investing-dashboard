@@ -1,5 +1,6 @@
 "use strict";
 const english = Object.freeze({
+  "全部美股":"All US stocks", "现金持续性":"Cash consistency", "零增长覆盖市值":"Flat-sales value covers price", "现金流为负":"Negative cash flow",
   "待估复核":"Pending valuations", "可补估":"Supplemental estimates", "股权试算":"Equity scenarios",
   "仅经营价值":"Operations only", "证据待补":"Evidence needed", "示例校准":"Illustration",
   "组合风险":"Portfolio risk", "回报与风险":"Returns & risk", "隐含回报与资产":"Returns & assets", "AI 冲击":"AI impact",

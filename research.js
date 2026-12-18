@@ -97,7 +97,7 @@ function render(row,snapshot){
     [L("盈利收益率（TTM 归母）","TTM earnings yield"),percent(r.earningsYield)],
     [L("双期较低现金收益率 · 代理值","Lower FCF yield · proxy"),percent(proxyYield)],
     [L("已核实可分配现金收益率","Reviewed equity cash yield"),percent(verifiedYield)],
-    [L("A 股税前股息率","A-share gross dividend yield"),percent(row.owners?.divYield)],
+    [row.usd?L("美股股息率待核","US dividend yield pending"):L("A 股税前股息率","A-share gross dividend yield"),percent(row.owners?.divYield)],
     [L("净回购收益率 · 扣股权融资","Net buyback yield · after issuance"),percent(r.netBuybackYield)],
     [L("股东净分配收益率","Net shareholder distribution yield"),percent(r.shareholderYield)]])+
     '<p class="copy">'+L("盈利、现金流和分红属于不同环节，不能相加。股东净分配＝现金分红＋已核实回购现金－发行普通股收到的现金，分母为同日可比市值。回购用途、稀释与窗口须另核实。缺失值不视为零。","Earnings, FCF and dividends overlap; do not add them. Net distributions = dividends + verified repurchase cash − common equity issuance cash, divided by comparable cap. Check purpose, dilution and matching windows. Missing is unknown.")+'</p>'+link(r.shareholderEvidence)+
@@ -109,7 +109,8 @@ function render(row,snapshot){
     '<p class="copy">'+L("这只是收益率差，并非已估计的股权风险溢价。同日利率缺失时不计算差值；不同币种不交叉比较。","A yield spread is not an estimated equity risk premium. Spreads require a same-day, same-currency rate.")+(b&&!b.sameDay?L(" 当前仅有较早参考观察。"," Only an older observation is available."):"")+' '+link(b)+'</p>'+
     '<h3>'+L("资产质量与可分配现金","Asset quality & distributable cash")+'</h3>'+grid([
       [L("现金等价物扣估算债务","CCE less estimated debt"),number(row.netCash)],
-      [L("货币资金扣估算债务","Book cash less estimated debt"),number(row.bookNet)],
+      row.usd?[L("模型估算债务","Model debt"),number(row.screenDebt)]:
+        [L("货币资金扣估算债务","Book cash less estimated debt"),number(row.bookNet)],
       [L("商誉 / 总资产","Goodwill / assets"),percent(r.goodwillRatio)],
       [L("无形资产 / 总资产","Intangibles / assets"),percent(r.intangibleRatio)]])+
     '<p class="copy">'+L("金额单位沿用本公司页面。账面比例与净现金不证明资产真实可用；须结合附注与权利归属。","Amounts use this company’s displayed unit. Ratios and net cash do not establish recoverability or ownership.")+'</p>'+

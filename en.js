@@ -1,5 +1,7 @@
 "use strict";
 const english = Object.freeze({
+  "待估复核":"Pending valuations", "可补估":"Supplemental estimates", "股权试算":"Equity scenarios",
+  "仅经营价值":"Operations only", "证据待补":"Evidence needed", "示例校准":"Illustration",
   "组合风险":"Portfolio risk", "回报与风险":"Returns & risk", "隐含回报与资产":"Returns & assets", "AI 冲击":"AI impact",
   "研究视角":"Research views", "综合价值":"Value", "优质企业":"Quality", "低预期与真实现金流":"Cash & expectations", "DCF 估值":"DCF",
   "真实现金流":"Cash quality", "股东回报":"Shareholder returns", "双期现金收益率 ↓":"Lower cash yield ↓", "税前股息率 ↓":"Dividend yield ↓",

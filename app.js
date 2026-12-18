@@ -3,7 +3,7 @@
 const views={
   value:["综合价值","全部","value",0], quality:["优质企业","质量初筛","median_roic",0],
   cash:["低预期与真实现金流","高现金流低预期","cash",3], dcf:["DCF 估值","同日 DCF","base",1],
-  returns:["回报与风险","全部","value",5]
+  flat:["待估复核","可补估","code",1], returns:["回报与风险","全部","value",5]
 };
 let view="value", hurdle=.06, useBook=false, flatSales=false;
 function resetCash(){hurdle=.06;useBook=false;flatSales=false;}
@@ -38,6 +38,12 @@ function renderViews(){
   lenses.onclick=e=>{if(e.target.dataset.view){setView(e.target.dataset.view);render();}};
   $("presets").hidden=view!=="value";
   filters.hidden=view!=="cash";
+  if(view==="flat")return {
+    "可补估":r=>!!r.flat, "股权试算":r=>!!r.flat?.equity,
+    "仅经营价值":r=>!!r.flat&&!r.flat.equity,
+    "证据待补":r=>!r.usd&&!r.method&&!r.flat&&!r.illustration,
+    "示例校准":r=>!!r.illustration
+  };
   if(view==="quality")return Object.fromEntries(["质量初筛","质量与回撤","经营承压","双重承压","轻资产观察","先查风险"].map(k=>[k,groups[k]]));
   if(view==="dcf"){
     const same=r=>r.method==="dcf"&&relative(r,1)!=null;
@@ -234,6 +240,10 @@ function compareCash(){
 "use strict";
 const $ = id => document.getElementById(id);
 const rows = snapshot.rows;
+if(snapshot.expectedRows!=null && rows.length!==snapshot.expectedRows){
+  document.querySelector("main").textContent="公司数据加载不完整，请刷新。 / Incomplete company data. Please reload.";
+  throw Error("Incomplete public snapshot");
+}
 let en=false;
 const t = label => en && Object.prototype.hasOwnProperty.call(english,label) ? english[label] : label;
 const lang = (zh,eng)=>en?eng:zh;
@@ -406,7 +416,7 @@ function render(reset=true){
   if(reset || !matches.includes(selected)) selected=matches[0];
   if(view==="cash")$("compareCash").disabled=!matches.length;
   const label=({cash:"双期现金收益率",dividend:"税前股息率",value:"偏弱估值差",base:"基准估值差",weak:"偏弱估值差",median_roic:"五年 ROIC 中位数"})[sort]||"三年市值回撤";
-  $("count").textContent=matches.length+lang(" 家 · "," results · ")+(sort==="value"?matches.filter(r=>r.quality).length+lang(" 家通过初筛"," quality passes"):t(label));
+  $("count").textContent=matches.length+lang(" 家 · "," results · ")+(view==="flat"?t(active):sort==="value"?matches.filter(r=>r.quality).length+lang(" 家通过初筛"," quality passes"):t(label));
   $("list").innerHTML=matches.map((r,i)=>{
     const metric=sort==="cash"?lowerYield(r):sort==="dividend"?r.owners?.divYield:sort==="median_roic"?r.median_roic:label==="三年市值回撤"?r.drawdown:comparison(r,sort);
     const metricLabel=sort==="value" && !r.quality?"未过初筛或不适用":label;
@@ -414,7 +424,8 @@ function render(reset=true){
     return '<button data-i="'+i+'" aria-pressed="'+(r===selected)+'">'+
       '<div class="spread"><strong><span class="position">'+(i+1)+'</span>'+esc(r.name)+'</strong><span class="amount">'+capText(r)+'</span></div>'+
       '<div class="spread"><span>'+esc(r.code)+' · '+esc(t(r.board))+'</span><span>'+t(r.group)+'</span></div>'+
-      '<div class="spread"><span>'+t(metricLabel)+'</span><b class="key'+(metric<0 && indicator!=="—"?" negative":"")+'">'+indicator+'</b></div>'+
+      (view==="flat"?'<div class="spread"><span>'+t(r.flat?(r.flat.equity?"股权试算":"仅经营价值"):r.illustration?"示例校准":r.pending)+'</span><b class="key">'+(r.flat?amount((r.flat.equity||r.flat.operating)[1],r):"")+'</b></div>':
+      '<div class="spread"><span>'+t(metricLabel)+'</span><b class="key'+(metric<0 && indicator!=="—"?" negative":"")+'">'+indicator+'</b></div>')+
       (label!=="三年市值回撤" && r.drawdown!=null?'<div class="spread"><span>'+t("三年市值回撤")+'</span><span>'+pct(r.drawdown)+'</span></div>':'')+'</button>';
   }).join("") || '<p class="empty">'+lang("暂无符合条件的公司","No matches")+'</p>';
   $("list").scrollTop=0;
@@ -576,8 +587,26 @@ function chart(r){
   });
   $("chart").innerHTML='<svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="'+t(k)+lang("走势"," trend")+'"><path d="M5 13H595 M5 73H595 M5 133H595" stroke="#dce4df" stroke-dasharray="4 4"/><path d="'+path+'" stroke="#17674f" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none"/><g fill="#17674f">'+dots+'</g></svg><div class="spread"><span>'+data[0][0].slice(0,7)+' · '+show(data[0][1])+'</span><span>'+(k==='市值'?lang('月度高点 ','Monthly high '):lang('高 ','High '))+show(hi)+'</span><span>'+data.at(-1)[0].slice(0,7)+' · '+show(data.at(-1)[1])+'</span></div>';
 }
+function flatReview(r){
+  const f=r.flat,b=f.bridge;
+  return '<h3>'+lang("零增长试算 · ","Zero-growth scenarios · ")+t(b?"股权试算":"仅经营价值")+' · '+unit(r)+'</h3>'+
+    '<p class="copy">'+lang("主模型待核事项　","Primary model on hold · ")+esc(t(r.pending))+'</p>'+
+    table([lang("情景","Case"),"经营利润率","WACC",lang("经营价值","Operations"),lang("归母股权","Equity")],
+      ["偏弱","基准","偏强"].map((k,i)=>[t(k),pct(f.margins[i]),pct(f.rates[i]),money(f.operating[i]),money(f.equity?.[i])]))+
+    '<div class="guide"><p>'+(b?lang(
+      "从经营价值扣除债务 "+money(b.debt)+" 和其他索取权 "+money(b.claims)+"，对扣除经营备用金后的现金 "+money(b.surplus)+" 分别计入 0%、25%、50%。股权价值最低列零，零表示无正下沿。",
+      "Deduct debt of "+money(b.debt)+" and other claims of "+money(b.claims)+". Credit 0%, 25% or 50% of surplus cash of "+money(b.surplus)+". Zero indicates no positive equity floor."):
+      lang("少数股东或优先索取权尚未核清，经营价值不能直接与股票市值比较。",
+        "Minority or senior claims remain unresolved. Do not compare operating value with market cap."))+'</p></div>'+
+    '<p class="copy">'+lang("固定滚动收入 "+amount(r.sales,r)+"，经营价值＝收入 × 利润率 ×（1 − 税率 "+pct(f.tax)+"）÷ WACC。基准取当前与五年中位利润率较低值，偏弱再打八折，偏强用五年中位数。假设维持性开支等于折旧摊销，营运资金不变。若维持投入上升或利润持续下滑，重估。独立草稿，不参与价格检验。",
+      "Hold TTM sales at "+amount(r.sales,r)+". Operating value = sales × margin × (1 − tax of "+pct(f.tax)+") / WACC. Base uses the lower of TTM and five-year median margins. Bear uses 80% of base, bull uses the median. Maintenance capex equals D&A with flat working capital. Revisit if upkeep rises or margins erode. Excluded from price tests.")+'</p>'+
+    (f.prior?'<p class="copy">'+lang("上年同期合并利润表及现金流量表　","Prior-year interim consolidated income and cash flow statements · ")+link(f.prior)+'</p>':"")+
+    '<p class="copy">'+lang("历年合并报表见「财务与原文」。税率按近三年有效税率中位数估算，限于 10% 至 30%。","See Financials for annual filings. The three-year median valid tax rate is bounded at 10–30%.")+'</p>';
+}
 function valuation(r){
   const [low,base,high]=r.values;
+  if(r.flat){$("body").innerHTML=flatReview(r);return;}
+  if(r.illustration){$("body").innerHTML='<p class="copy">'+lang("仅用于示例校准，未形成独立估值。","Illustration only. No independent valuation.")+'</p>';return;}
   if(base==null){$("body").innerHTML='<div class="guide"><h3>'+t("暂不估值")+'</h3>'+esc(t(r.pending))+'</div>'+r.routes.map(k=>'<p class="copy">'+t(methods[k][0])+'</p>').join("");return;}
   const delta=v=>r.modelDate===r.date && r.cap && v!=null?pct(v/r.cap-1):"—";
   const tests=[["偏弱",low],["基准",base],["偏强",high],["零增长对照",r.power],["折现率上调 1 个百分点",r.stress],["稳定 ROIC 回落或升至 WACC",r.competition]];

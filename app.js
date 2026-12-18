@@ -204,7 +204,8 @@ function marketBasis(r){
     basis=r.code==="META"?lang("估算市值按 A 类收盘价乘 SEC 封面 A、B 股数之和。","Estimated cap uses Class A close × SEC cover shares of A and B. "):
       lang("收盘价与披露股数估算市值。","Cap estimated from close and disclosed shares. ");
   }
-  return '<p class="copy">'+lang("收盘价 ","Close ")+"US$"+fmt(r.closeUSD)+" · "+basis+
+  return '<p class="copy">'+lang("收盘价 ","Close ")+"US$"+fmt(r.closeUSD)+
+    (r.quoteSource?" · "+esc(r.quoteSource):"")+" · "+basis+
     (r.sharesDate?lang(" 股数日期 "," Share count as of ")+esc(r.sharesDate):"")+'</p>';
 }
 function compareCash(){

@@ -3,16 +3,16 @@
   "files": {
     ".nojekyll": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
     "app.js": "3342817cd025df0ad5c744ab267a94aed523fed518a636046201a38d5ea8804b",
-    "data.js": "cd1e531d0f89489e28def34c94a99eebcca531d63df6b1a558163c9aeff30094",
+    "data.js": "093d7075038ee236129f56009ddbeae37b92f394c509ceff1c0284c543076ef9",
     "en.js": "964d10284749826e093754c07a8f378100cae584ae02c42db104eeb90a6c343a",
-    "index.html": "d1b9cfe2d1885545e7707b496af5aed2bb944461f21fcc45c0862959ade6ef15",
+    "index.html": "c8a6dcb40744670dcabf33bf9657f268878c101b21d1301c98da2736edb288e7",
     "research.js": "0136c984df5b3178a50145de0b38c7456b93207106fd78b9443467dbc3642048",
     "rows-1.js": "247fefac4584afa4aa71ceb7725b7f1cbd5885f2cf42fe3d32ff7a2d1e2df807",
     "rows-2.js": "7a99f7fbe23b845a3762e572bdc0ac9a6d33aef7f82d7037c44b33a6be8fd0db",
-    "rows-3.js": "92d42292c1a0c090d64038cdfda3ffdcb7631cce91d2612ec9c6734aadc75315",
+    "rows-3.js": "e3e458c6c182a65fbbee607cafbebc6faefdf34dc266de36ed34b11f79f78b0c",
     "style.css": "520f2fe28770def7e3d0f1fb4a2240227227de510b2f5977ae4799b84e300c8e"
   },
-  "input_sha256": "6d171fe8b27904f97e1ebcc6ab7d2dd5633a8161f6b5ed280f4a6304cd3deaf9",
+  "input_sha256": "ccbd607a31c07af4ecbcc9f15ae0d8224655be17c1c618471cd7101783e00d39",
   "schema": 1,
-  "usDate": "2026-12-18"
+  "usDate": "2026-12-21"
 }

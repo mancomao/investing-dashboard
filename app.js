@@ -2,7 +2,8 @@
 // Cash screens are separate from the existing quality and price rankings.
 const views={
   value:["综合价值","全部","value",0], quality:["优质企业","质量初筛","median_roic",0],
-  cash:["低预期与真实现金流","高现金流低预期","cash",3], dcf:["DCF 估值","同日 DCF","base",1],
+  cash:["低预期与真实现金流","高现金流低预期","cash",3],
+  hk:["港股 · 静瑞思路","全部港股","cap",3], dcf:["DCF 估值","同日 DCF","base",1],
   flat:["待估复核","可补估","code",1], returns:["回报与风险","全部","value",5]
 };
 let view="value", hurdle=.06, useBook=false, flatSales=false, usCash=false;
@@ -35,6 +36,7 @@ const usCashGroups={
 };
 function setView(name,update=true,usd=false){
   if(name==="us"){name="cash";usd=true;}
+  if(name==="hk"&&!snapshot.hkDate)name="value";
   view=Object.hasOwn(views,name)?name:"value";
   usCash=view==="cash"&&usd;
   [,active,$("sort").value,tab]=views[view];
@@ -53,17 +55,30 @@ function openUSCash(keepQuery=false){
   setView("us");
   render(false);
 }
+function openHK(keepQuery=false){
+  for(const k of ["board","route","industry"])$(k).value="";
+  if(!keepQuery)$("query").value="";
+  setView("hk");
+  render(false);
+}
+const hkGroups={
+  "全部港股":r=>r.hk, "双期有数据":r=>lowerYield(r)!=null,
+  "双期至少 6%":r=>lowerYield(r)>=.06,"零增长对照":r=>Number.isFinite(r.power),
+  "三情景 DCF":r=>r.method==="dcf","现金消耗":r=>r.runway!=null,
+  "金融分部":r=>r.finance,"A/H":r=>!!r.aCode,"证据待补":r=>!r.method&&!Number.isFinite(r.power)&&r.runway==null
+};
 function renderViews(){
   const lenses=$("lenses"), filters=$("cashFilters");
   const current=usCash?"us":view;
   const lens=(k,label)=>'<button data-view="'+k+'" aria-pressed="'+(k===current)+'">'+label+'</button>';
-  lenses.innerHTML=Object.entries(views).map(([k,v])=>lens(k,t(v[0]))+
+  lenses.innerHTML=Object.entries(views).filter(([k])=>k!=="hk"||snapshot.hkDate).map(([k,v])=>lens(k,t(v[0]))+
     (k==="cash"?lens("us",lang("美股 · 静瑞思路","US · Jingrui approach")):"")).join("");
   lenses.onclick=e=>{
     const next=e.target.dataset.view;
     if(next==="us")return openUSCash();
+    if(next==="hk")return openHK();
     if(!next)return;
-    if(next==="cash"&&usCash){
+    if((next==="cash"&&usCash)||view==="hk"){
       for(const k of ["board","route","industry","query"])$(k).value="";
     }
     setView(next,true,!usCash&&!!selected?.usd);
@@ -71,6 +86,7 @@ function renderViews(){
   };
   $("presets").hidden=view!=="value";
   filters.hidden=view!=="cash";
+  if(view==="hk")return hkGroups;
   if(view==="flat")return {
     "可补估":r=>!!r.flat, "股权试算":r=>!!r.flat?.equity,
     "仅经营价值":r=>!!r.flat&&!r.flat.equity,
@@ -86,7 +102,7 @@ function renderViews(){
   function choices(label,items,chosen,id){
     return '<div><span>'+label+'</span>'+items.map((v,i)=>'<button data-control="'+id+'" data-i="'+i+'" aria-pressed="'+(chosen===i)+'">'+v+'</button>').join("")+'</div>';
   }
-  filters.innerHTML=choices(lang("市场","Market"),[lang("A 股","China A"),lang("美股","US")],+usCash,"market")+
+  filters.innerHTML=choices(lang("市场","Market"),[lang("A 股","China A"),lang("美股","US"),...(snapshot.hkDate?[lang("港股","HK")]:[])],+usCash,"market")+
     choices(lang("双期收益率","Both yields"),["4%","6%","8%"],[.04,.06,.08].indexOf(hurdle),"yield")+
     (usCash?"":choices(lang("扣债前现金","Before debt"),[lang("现金及等价物","Cash equivalents"),lang("货币资金","Book cash")],+useBook,"net"))+
     choices(lang("反推利润率","Required margin"),[lang("基准路径","Base sales"),lang("收入不增长","Flat sales")],+flatSales,"sales")+
@@ -97,6 +113,7 @@ function renderViews(){
   filters.onclick=e=>{
     const {control,i}=e.target.dataset;
     if(!control)return;
+    if(control==="market"&&i==="2")return openHK();
     if(control==="market"&&!!+i!==usCash){
       for(const k of ["board","route","industry","query"])$(k).value="";
       setView("cash",true,!!+i);render();return;
@@ -500,8 +517,9 @@ function setLanguage(locale){
   for(const [el,zh] of labels)el.setAttribute("aria-label",t(zh));
   $("query").placeholder=t("搜索公司或代码");
   $("stamp").textContent=lang("A 股 · ","A-shares · ")+snapshot.date;
-  const count=fmt(rows.filter(r=>!r.usd).length,0), us=rows.filter(r=>r.usd);
+  const count=fmt(rows.filter(r=>!r.usd&&!r.hk).length,0), us=rows.filter(r=>r.usd);
   $("universe").textContent=count+lang(" 家 A 股 · 筛选市值超 "+fmt(snapshot.threshold,0)+" 亿元　/　"," A-shares · Market cap above CNY "+fmt(snapshot.threshold/10,1)+" bn　/　")+us.length+lang(" 家美股 · "," US stocks · ")+(us[0]?.date||"—");
+  if(snapshot.hkDate)$("universe").textContent+="　/　"+hkRows.length+lang(" 家港股主板 · "," HK Main Board · ")+snapshot.hkDate;
   options("board","全部板块",rows.map(r=>r.board));
   options("route","全部研究类型",rows.flatMap(r=>r.routes));
   options("industry","全部行业",rows.map(r=>r.industry));
@@ -524,11 +542,14 @@ const usNames={
   META:"脸书 臉書 Facebook", MSFT:"微软 微軟", TSLA:"特斯拉", TSM:"台积电 台積電 臺積電 TSMC 2330"
 };
 const queryKey=s=>s.toLowerCase().replace(/\s+/g,"");
-const searchNames=new Map(rows.map(r=>[r,queryKey(r.code+"|"+r.name+"|"+(usNames[r.code]||"").replaceAll(" ","|"))]));
+const hkRows=rows.filter(r=>r.hk);
+const searchNames=new Map(rows.map(r=>[r,queryKey(r.code+"|"+r.name+"|"+(r.hk?
+  [r.traditional,r.english,r.code+".HK","hk"+r.code,"hk"+Number(r.code)].join("|"):(usNames[r.code]||"").replaceAll(" ","|")))]));
 const usRows=rows.filter(r=>r.usd);
 function render(reset=true){
   const q=queryKey($("query").value);
-  const filtered=rows.filter(r=>(view!=="cash"||r.usd===usCash) && searchNames.get(r).includes(q) &&
+  const filtered=rows.filter(r=>(view==="hk"?r.hk:!r.hk||["value","dcf"].includes(view)) &&
+    (view!=="cash"||r.usd===usCash) && searchNames.get(r).includes(q) &&
     (!$("board").value || r.board===$("board").value) && (!$("route").value || r.routes.includes($("route").value)) &&
     (!$("industry").value || r.industry===$("industry").value));
   const available=renderViews();
@@ -550,18 +571,23 @@ function render(reset=true){
   if(view==="cash")$("compareCash").disabled=!matches.length;
   const label=({cash:"双期现金收益率",dividend:"税前股息率",value:"偏弱估值差",base:"基准估值差",weak:"偏弱估值差",median_roic:"五年 ROIC 中位数"})[sort]||"三年市值回撤";
   $("count").textContent=matches.length+lang(" 家 · "," results · ")+(view==="flat"?t(active):sort==="value"?matches.filter(r=>r.quality).length+lang(" 家通过初筛"," quality passes"):t(label));
+  if(view==="hk")$("count").textContent=matches.length+lang(" 家 · "," results · ")+t(active);
   $("list").innerHTML=matches.map((r,i)=>{
     const metric=sort==="cash"?lowerYield(r):sort==="dividend"?r.owners?.divYield:sort==="median_roic"?r.median_roic:label==="三年市值回撤"?r.drawdown:comparison(r,sort);
-    const showCash=r.usd&&sort==="value";
+    const showCash=(r.usd||r.hk)&&sort==="value"||r.hk&&sort==="cap";
     const metricLabel=showCash?lang("静瑞思路 · 双期现金收益率","Jingrui · Lower cash yield"):sort==="value" && !r.quality?"未过初筛或不适用":label;
     const indicator=showCash?yieldText(lowerYield(r)):sort==="value" && !r.quality?"—":sort==="cash"?yieldText(metric):pct(metric);
     return '<button data-i="'+i+'" aria-pressed="'+(r===selected)+'">'+
       '<div class="spread"><strong><span class="position">'+(i+1)+'</span>'+esc(r.name)+'</strong><span class="amount">'+capText(r)+'</span></div>'+
-      '<div class="spread"><span>'+esc(r.code)+' · '+esc(t(r.board))+'</span><span>'+t(r.group)+'</span></div>'+
+      '<div class="spread"><span>'+esc(r.code)+' · '+esc(t(r.board))+'</span><span>'+(r.hk?hkMethod(r):t(r.group))+'</span></div>'+
       (view==="flat"?'<div class="spread"><span>'+t(r.flat?(r.flat.equity?"股权试算":"仅经营价值"):r.illustration?"示例校准":r.pending)+'</span><b class="key">'+(r.flat?amount((r.flat.equity||r.flat.operating)[1],r):"")+'</b></div>':
       '<div class="spread"><span>'+t(metricLabel)+'</span><b class="key'+(metric<0 && indicator!=="—"?" negative":"")+'">'+indicator+'</b></div>')+
       (label!=="三年市值回撤" && r.drawdown!=null?'<div class="spread"><span>'+t("三年市值回撤")+'</span><span>'+pct(r.drawdown)+'</span></div>':'')+'</button>';
   }).join("") || '<p class="empty">'+lang("暂无符合条件的公司","No matches")+'</p>';
+  if(!matches.length && q && hkRows.some(r=>searchNames.get(r).includes(q))){
+    $("list").innerHTML='<p class="empty"><button id="openHKResult" class="outline">'+lang("查看港股 · 静瑞思路","Open HK cash valuation")+'</button></p>';
+    $("openHKResult").onclick=()=>openHK(true);
+  }
   if(!matches.length && q && usRows.some(r=>searchNames.get(r).includes(q))){
     $("list").innerHTML='<p class="empty">'+lang("当前分组未包含该美股。","This US stock is outside the current group.")+
       ' <button id="openUSResult" class="outline">'+lang("查看美股 · 静瑞思路","Show US cash valuation")+'</button></p>';
@@ -574,7 +600,7 @@ $("list").onclick=e=>{
   const b=e.target.closest("button[data-i]"); if(!b)return;
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   selected=matches[+b.dataset.i];b.setAttribute("aria-pressed","true");
-  if(usCash){
+  if(usCash||view==="hk"){
     const url=new URL(location.href);
     url.searchParams.set("code",selected.code);
     try{history.replaceState(null,"",url);}catch{} // Offline copies
@@ -685,6 +711,7 @@ function evidence(r){
 }
 function detail(){
   const r=selected;
+  if(r?.hk){priceTrial=null;return hkDetail(r);}
   if(!r){
     priceTrial=null;
     if(view==="cash" && (active==="零增长仍低估" || active==="高现金流低预期")){
@@ -790,10 +817,113 @@ $("portfolioButton").onclick=()=>Research.openPortfolio(rows);
 try{initialLanguage=localStorage.getItem(storageKey)||initialLanguage;}catch{}
 const params=new URLSearchParams(location.search),entryCode=params.get("code")?.toUpperCase();
 if(entryCode)selected=rows.find(r=>r.code===entryCode);
-setView(params.get("view"),false,params.get("market")==="us"||!!selected?.usd);
+setView(params.get("market")==="hk"?"hk":params.get("view"),false,params.get("market")==="us"||!!selected?.usd);
 setLanguage(initialLanguage);
 if(entryCode&&selected?.code===entryCode){
   const button=$("list").querySelector('[aria-pressed="true"]');
   if(button)$("list").scrollTop=button.offsetTop-$("list").firstElementChild.offsetTop;
-  if(selected.usd && matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
+  if((selected.usd||selected.hk) && matchMedia("(max-width:760px)").matches)$("detail").scrollIntoView();
+}
+
+// HK observations are in CNY 100m. Keep local quotes and A/H group values distinct.
+function hkMethod(r){
+  if(r.method==="dcf")return r.shared?lang("A/H 共用 DCF","A/H group DCF"):t("三情景 DCF");
+  if(r.method==="roe")return lang("净资产 · ROE","Book · ROE");
+  if(r.method==="flat")return t("股权试算");
+  if(r.runway!=null)return t("现金消耗");
+  if(Number.isFinite(r.power))return t("零增长对照");
+  return t("证据待补");
+}
+function hkDetail(r){
+  const L=lang, meta=snapshot.hkMeta, fx=meta.fx, rate=fx.rates[r.quoteCurrency];
+  const quote=r.quoteCurrency+" "+fmt(r.close,3), u=unit(r);
+  const p=txt=>'<p class="copy">'+txt+'</p>',heading=txt=>'<h3>'+txt+'</h3>';
+  const fig=(k,v)=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>';
+  const fmtAmount=v=>Number.isFinite(v)?amount(v,r):"—";
+  const exact=Number.isFinite, flat=exact(r.power), mature=lowerYield(r);
+  const lag=r.modelDate&&r.modelDate!==r.date;
+  const facts=link(r.source);
+  const alias=rows.find(x=>x.code===r.aCode&&!x.hk);
+  const hPrice=r.close*rate/r.ratio;
+  const share=L("股"," shares");
+  let out='<div class="spread head"><div><small>'+esc(r.code)+'.HK · '+t(r.board)+' · '+esc(r.english)+'</small><h2>'+esc(r.name)+'</h2>'+
+    '<div class="tags"><span class="tag">'+quote+'</span><span class="tag">'+hkMethod(r)+'</span>'+
+    (r.aCode?'<span class="tag">A/H</span>':'')+(!r.traded?'<span class="tag warn">'+L("当日无成交 · 沿用报价","No trades · last quote")+'</span>':'')+
+    '</div></div><div class="price"><small>'+L("总市值 · ","Market cap · ")+u+'</small><strong>'+money(r.cap)+'</strong><small>'+r.date+'</small></div></div>';
+  if(r.aCode){
+    out+=p((alias?'<a href="?code='+r.aCode+'">'+esc(alias.name)+' '+r.aCode+' ↗</a>':r.aCode)+
+      (r.aClose?'　A ¥'+fmt(r.aClose)+(r.aQuoteDate?" ("+r.aQuoteDate+")":"")+' · H ¥'+fmt(hPrice)+'　'+L("H 相对 A ","H vs A ")+pct(hPrice/r.aClose-1):L(" · 无同日 A 股价，按 H 股价折算"," · H-implied, no same-day A price"))+
+      (r.alternativeCap?'<br>'+L("两地股本口径待复核。按 A 股股本重算为 ","Share counts differ. Using the A-share total gives ")+fmtAmount(r.alternativeCap):""));
+  }
+  out+='<section id="hkReview" class="usSummary">'+heading(L("静瑞思路 · 港股现金流复核","Jingrui approach · HK cash checks"));
+  if(r.period)out+='<small>'+L("财务期末 ","Period end ")+r.period+(r.latestPeriod>r.period?L(" · 更新一期明细待核"," · Newer period incomplete"):"")+
+     (lag?L(" · 沿用集团估值日 "," · Group model dated ")+r.modelDate:"")+'</small>';
+  if(!r.finance){
+    out+='<div class="usFigures">'+fig(L("近十二个月现金收益率","Trailing FCF yield"),yieldText(r.cashYield))+
+      fig(L("三财年中位现金收益率","3Y median FCF yield"),yieldText(r.medianYield))+
+      fig(L("零增长市值覆盖率","Flat-sales coverage"),flat?pct(r.power/r.cap):"—")+'</div>';
+    if(r.fcf<0)out+=p(L("最近十二个月现金流为负，先核对回款、资本开支和融资。","Negative trailing FCF. Review collections, capital spending and funding."));
+    else if(mature!=null)out+=p(mature>=.06?L("双期均达到 6% 观察线，还需核实现金可分配性和债务。","Both yields reach 6%. Verify distributions and leverage."):L("至少一期低于 6% 观察线，需核实增长和现金转化。","At least one yield falls below 6%. Check growth and cash conversion."));
+    else out+=p(L("双期现金流证据不全，缺项留空。","Insufficient evidence for both cash yields. Missing inputs are left blank."));
+    out+='<details class="hkMath"><summary>'+L("计算过程与 6% 假设","Calculation and 6% sensitivity")+'</summary>'+
+      p(L("自由现金流取经营现金流减现金资本开支。按财年加本期累计减上年同期滚动，财年末直接取全年。","FCF equals operating cash less cash capex. TTM uses FY plus YTD minus prior YTD, or FY alone at year-end."))+
+      (exact(r.fcf)?p(money(r.cfo)+" − "+money(r.capex)+" = "+money(r.fcf)+"　/　"+money(r.fcf)+" ÷ "+money(r.cap)+" = "+yieldText(r.cashYield)):"")+
+      (exact(r.medianFCF)?p(L("最近三年自由现金流中位数","Median of the last three FY cash flows")+" ("+r.history.slice(0,3).map(h=>money(h[3])).join(", ")+") = "+money(r.medianFCF)+"　/　"+money(r.medianFCF)+" ÷ "+money(r.cap)+" = "+yieldText(r.medianYield)):"")+
+      p(L("若要求每年产生市值的 6%，需自由现金流 ","At a 6% hurdle, annual FCF required is ")+fmtAmount(.06*r.cap)+
+        (mature>0?L("。取两期较低值按 6% 永续资本化，粗略对照为 ",". Capitalising the lower FCF at 6% gives ")+fmtAmount(Math.min(r.fcf,r.medianFCF)/.06):""))+
+      p(L("这是现金流敏感性试算。合并现金流未扣全部优先索取权，也未证实可以全额分配。","Sensitivity only. Consolidated FCF precedes some senior claims and may be unavailable to shareholders."))+
+      (flat?p(L("零增长股权价值 ÷ 市值","Flat-sales equity ÷ market cap")+"　"+money(r.power)+" ÷ "+money(r.cap)+" = "+pct(r.power/r.cap)):"")+'</details>';
+  }else{
+    out+=p(L("金融企业的存贷款和投资属于日常经营，工业企业现金收益率和零增长公式不适用。","Lending, deposits and investments are operating items. Industrial FCF and flat-sales checks do not apply."))+
+      metrics([[L("期末归属权益","Ending book"),money(r.book)],[L("滚动归属利润","TTM profit"),money(r.profit)],["ROE",pct(r.roe)],[L("市净率","P/B"),r.book>0?fmt(r.cap/r.book)+"×":"—"]]);
+  }
+  out+='</section><section id="body">';
+  if(r.values.length){
+    const titles=r.shared?[L("偏弱","Bear"),L("基准","Base"),L("偏强","Bull")]:[L("较低","Lower"),L("基准","Base"),L("较高","Higher")];
+    const cases=[[-.03,.8,.13,.01],[0,1,.11,.02],[.03,1.2,.095,.025]];
+    const inputs=r.shared?[]:r.finance?["ROE",L("权益成本","Cost of equity")]:[L("年增长","Growth"),L("期末利润率","End margin"),"WACC","g"];
+    out+=heading(hkMethod(r)+" · "+r.modelDate+" · "+u);
+    if(r.shared)out+=p(L("共用集团经营与股权估值。原模型与披露见 ","Shared group model. See the A listing and filing ")+
+       '<a href="?code='+r.aCode+'">'+r.aCode+' ↗</a> · '+link(r.groupSource));
+    if(lag)out+=p(L("模型日和港股收盘日不同，保留原值，暂停同日差额比较。","Different model and HK dates. Same-day gaps are withheld."));
+    out+=table([L("情景","Case"),...inputs,L("股权价值","Equity"),L("相对市值","Gap")],r.values.map((v,i)=>{
+      const [d,s,c,g]=cases[i];
+      const params=r.shared?[]:r.finance?[pct(r.roe*s),pct(c)]:[pct(r.growth+d),pct(r.target*s),pct(c),pct(g)];
+      return [titles[i],...params,money(v),lag?"—":pct(v/r.cap-1)];
+    }));
+    if(r.aClose)out+=p(L("按集团股本平摊，基准每股价值为 ","Base value per ordinary share ")+
+      "¥"+fmt(r.values[1]*1e8/r.shares)+" / HK$"+fmt(r.values[1]*1e8/r.shares/rate)+
+      (lag||r.aQuoteDate?"":L("。相对 A 股价 ",". vs A ")+pct(r.values[1]*1e8/r.shares/r.aClose-1)+L("，相对 H 股价 ",", vs H ")+pct(r.values[1]/r.implied-1)));
+    if(!r.shared)out+=p(r.finance?L("假设零增长，期末归属权益 × 情景 ROE ÷ 权益成本。归属权益是普通股资本代理，需复核永续资本、拨备、偿付能力与分红限制。","Zero growth. Ending book × scenario ROE ÷ cost of equity. Check hybrid capital, reserves, solvency and payout limits."):
+      L("五年 FCFF 试算，利润率线性过渡，税率 25%，每新增 1.5 元收入投入 1 元，终值再投资率为 g ÷ 12%。增长越快，投入也可能越大。","Five-year FCFF with linear margin transition, 25% tax, 1.5 sales per unit of investment and terminal reinvestment of g ÷ 12%. Growth can reduce value."));
+  }
+  if(!r.finance&&!r.shared&&flat){
+    out+=heading(L("零增长对照","Flat-sales check"))+p(L("收入 × 五年调整利润率中位数 × 税后比例 ÷ WACC ＋ 股权调整，最低取零。","Sales × five-year median adjusted margin × after-tax share ÷ WACC plus the equity bridge, floored at zero."))+
+      p(money(r.sales)+" × "+yieldText(r.anchor)+" × 75% ÷ 11% + ("+money(r.bridge)+") ≈ "+fmtAmount(r.power));
+  }
+  if(r.fundingCases){
+    out+=heading(L("现金消耗与融资稀释 · 压力试算","Cash burn and dilution · stress test"))+
+      metrics([[L("期末现金","Period cash"),money(r.cash)],[L("年消耗","Annual burn"),money(-r.fcf)],[L("可支撑月数","Months of cash"),fmt(r.runway,1)],[L("反向 DCF 利润率","Reverse DCF margin"),pct(r.required)]])+
+      table([L("现金转正前","Until positive FCF"),L("累计缺口","Funding gap"),L("原股东稀释","Dilution")],r.fundingCases.map(([y,g,d])=>[y+L(" 年"," years"),money(g),pct(d)]))+
+      p(L("从报表期末起按滚动消耗不变，缺口按当前股价八折增发填补。未纳入期后融资、收购、偿债与现金限制。现金转正和会计盈利可能不同步。","Flat burn from period end. Equity funding at a 20% discount. Excludes subsequent financing, acquisitions, debt service and restrictions. Cash breakeven can differ from accounting profit."))+
+      (exact(r.required)?p(L("反向 DCF 假设未来五年收入年增 20%，经营利润率线性变化，反算支撑现有市值的第五年利润率。WACC 11%，永续增长 2%，税率 25%，新增收入与投入比 1.5，终值 ROIC 12%。","Reverse DCF solves the year-five margin required by the price at 20% annual sales growth, linear margins, 11% WACC, 2% perpetual growth, 25% tax, sales/capital 1.5 and terminal ROIC 12%.")):"");
+  }
+  if(!r.method)out+=p(L("正向估值待核 · ","Forward valuation pending · ")+t(r.pending)+L("。需验证盈利持续性、再投资和股权分配条件。",". Check recurring earnings, reinvestment and equity claims."));
+  if(r.source){
+    out+=heading(L("合并财务 · ","Consolidated · ")+r.period+" · "+u)+
+      p((r.groupCash?L("沿用 A 股集团报表。","Uses the A-share group statements. "):"")+L("原币 ","Filed in ")+r.reportCurrency+L("　披露 "," · Filed ")+facts+
+      (r.prior?L("　上年同期 "," · Comparative ")+r.prior[0]+" "+link(r.prior[1]):"")+
+      (r.latestPeriod>r.period?L("。新一期 ",". Later period ")+r.latestPeriod+L(" 的完整可比数据待核。"," awaits comparable inputs."):""));
+    if(!r.finance)out+=metrics([["营业收入",money(r.sales)],["经营现金流",money(r.cfo)],["现金资本开支",money(r.capex)],["自由现金流",money(r.fcf)]])+
+       metrics([[L("经营利润率估计","Est. EBIT margin"),pct(r.margin)],[L("期末现金","Ending cash"),money(r.cash)],[L("债务估计","Est. debt"),money(r.debt)],[L("股权调整","Equity bridge"),money(r.bridge)]]);
+    if(r.history.length)out+=table(["财年",...(r.finance?[L("归属利润","Profit")]:["收入",L("估计利润率","Est. margin"),"自由现金流"]),"披露日"],r.history.map(h=>[h[0],...(r.finance?[money(h[4])]:[money(h[1]),pct(h[2]),money(h[3])]),link(h[5])]));
+    if(r.groupCash&&r.hkSource)out+=p(L("港交所集团披露 ","Group filing at HKEX ")+link(r.hkSource));
+    if(!r.finance&&!r.groupCash)out+=p(L("经营溢利扣正的其他收益。保留两个月经营成本后，以剩余现金减可识别债务和少数权益绝对值。受限资金、漏列负债与维持性再投资增加均会削弱估值。","Operating profit excludes positive other gains. Cash above two months of costs less identified debt and absolute minority interests. Restrictions, omitted debt or heavier maintenance spending can lower value."));
+  }
+  if(r.prospectus)out+=p(L("上市文件 · 会计师报告 ","Prospectus · Accountants’ report ")+link(r.prospectus));
+  out+=p(L("数据取自东方财富港股财务表及港交所披露索引。原文见合并利润表、现金流量表及财务状况表。未逐项人工审阅，缺项或不适用显示为 —。","Eastmoney statements and HKEX filing index. See the consolidated profit, cash flow and financial position statements. Automated extraction. Dashes indicate unavailable or inapplicable items."));
+  out+='</section><div class="bottom">'+link([L("主板名单","HKEX list"),meta.list])+" · "+link([L("腾讯行情","Quote"),"https://qt.gtimg.cn/q=hk"+r.code])+" · "+link([fx.date+" "+r.quoteCurrency+"/CNY "+fmt(rate,5),fx.source])+
+    '<br>'+L("总股本 ","Total ")+fmt(r.shares,0)+share+(r.hShares?" · H "+fmt(r.hShares,0)+share:"")+(r.ratio!==1?" · 1 HDR = "+r.ratio+share:"")+
+    '<br>'+L("总市值折合人民币严格超过 100 亿元，双柜台去重。A/H 按两地股数与价格合计。","Above CNY 10bn, dual counters removed. A/H cap uses share counts and prices by venue.")+'</div>';
+  $("detail").innerHTML=out;
 }

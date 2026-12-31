@@ -1,5 +1,8 @@
 "use strict";
 const english = Object.freeze({
+  "港股 · 静瑞思路":"HK · Jingrui approach","全部港股":"All HK stocks","港股主板":"HK Main Board",
+  "一般企业":"Non-financial","双期有数据":"Both yields","双期至少 6%":"Both ≥ 6%",
+  "零增长对照":"Flat-sales check","三情景 DCF":"Three-case DCF","现金消耗":"Cash burn",
   "全部美股":"All US stocks", "现金持续性":"Cash consistency", "零增长覆盖市值":"Flat-sales value covers price", "现金流为负":"Negative cash flow",
   "待估复核":"Pending valuations", "可补估":"Supplemental estimates", "股权试算":"Equity scenarios",
   "仅经营价值":"Operations only", "证据待补":"Evidence needed", "示例校准":"Illustration",

@@ -194,3 +194,15 @@ html[lang=en] .tabs button{line-height:1.3}
  .usTrial label{gap:6px;font-size:13px}
  .usTrial select{font-size:12px}
 }
+#lenses [data-view=hk]{color:var(--green);font-weight:650;background:var(--tint);border-radius:7px 7px 0 0}
+#lenses [data-view=hk][aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.hkMath{border-top:1px solid #c7dcd0;padding:10px 0 3px}
+.hkMath summary{cursor:pointer;font-weight:600;font-size:14px}
+#hkReview .copy,#hkReview+#body .copy{line-height:1.75;overflow-wrap:anywhere;font-size:14px}
+#hkReview .numbers{margin-top:12px}
+#hkReview+#body .numbers strong{font-size:clamp(15px,1.45vw,20px)}
+@media(max-width:760px){
+  #lenses [data-view=hk]{border-radius:6px;border-color:#98bcaa}
+  #lenses [data-view=returns]{grid-column:auto}
+  #hkReview .usFigures strong{font-size:17px}
+}
